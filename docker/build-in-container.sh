@@ -80,13 +80,13 @@ progress() { # status [elapsed]: a step line for the current step
         "$(json_str "$step_name")" "$index" "${#steps[@]}" "$1" "${2:-0}"
 }
 
-t0=$(date +%s)
+t0=$EPOCHSECONDS
 t_step=$t0
 step_name=""
 : > "$times"
 step() {
     local now
-    now=$(date +%s)
+    now=$EPOCHSECONDS
     if [[ -n "$step_name" ]]; then
         printf '%-26s %5d s\n' "$step_name" $((now - t_step)) >> "$times"
         progress done $((now - t_step))
@@ -100,9 +100,9 @@ step() {
 on_exit() {
     local code=$?
     (( code != 0 && progress_json )) || return 0
-    [[ -z "$step_name" ]] || progress error $(( $(date +%s) - t_step ))
+    [[ -z "$step_name" ]] || progress error $(( $EPOCHSECONDS - t_step ))
     printf '{"event":"result","status":"error","variant":%s,"exit_code":%d,"elapsed_s":%d}\n' \
-        "$(json_str "$variant")" "$code" $(( $(date +%s) - t0 ))
+        "$(json_str "$variant")" "$code" $(( $EPOCHSECONDS - t0 ))
 }
 trap on_exit EXIT
 
@@ -259,7 +259,7 @@ mkdir -p "$sd"
 rm -rf "$sd/wii_bootstrap"
 cp -rf "$stage/switch/nsmbw/." "$sd/"
 step ""
-printf '%-26s %5d s\n' "total" $(( $(date +%s) - t0 )) >> "$times"
+printf '%-26s %5d s\n' "total" $(( $EPOCHSECONDS - t0 )) >> "$times"
 
 echo
 cat "$times"
@@ -277,5 +277,5 @@ if (( progress_json )); then
     printf '{"event":"result","status":"ok","variant":%s,"sd_dir":%s,"nro":[{"variant":%s,"path":%s,"size_bytes":%d,"sha256":"%s"}],"elapsed_s":%d}\n' \
         "$(json_str "$variant")" "$(json_str "$host_sd")" "$(json_str "$variant")" \
         "$(json_str "$host_sd/$(basename "$nro")")" "$(stat -c %s "$nro")" \
-        "$(sha256sum "$nro" | cut -d' ' -f1)" $(( $(date +%s) - t0 ))
+        "$(sha256sum "$nro" | cut -d' ' -f1)" $(( $EPOCHSECONDS - t0 ))
 fi
