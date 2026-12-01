@@ -3,13 +3,35 @@
 #   /nsmbw/repo (this repository), /game (the extracted disc, read-only), /out (the output folder),
 #   /nsmbw/work and /nsmbw/switch-deps (volumes).
 # Calls the repository's own scripts in order and lays out /out/switch/nsmbw/.
-# Environment: JOBS (parallel jobs), GAME_ARG (the game path inside the container).
+# Environment:
+#   JOBS            parallel jobs (default: from the free memory)
+#   GAME_ARG        the game path inside the container
+#   DEPS_ARG        prebuilt Dawn + libuam archive (path or URL), empty: build them
+#   VARIANT         what to build; only nsmbw so far (newer is reserved)
+#   ICON_NSMBW      256x256 JPEG inside the container for nsmbw.nro (empty: libnx's default icon)
+#   PROGRESS_JSON   1: also print one JSON object per line to stdout for frontends (see progress())
+#   HOST_OUT        the output folder as the host sees it, for the paths in the JSON result line
 set -euo pipefail
 
 repo=/nsmbw/repo
 work=/nsmbw/work
 deps=/nsmbw/switch-deps
-build=$work/build-switch
+variant=${VARIANT:-nsmbw}
+progress_json=${PROGRESS_JSON:-0}
+host_out=${HOST_OUT:-/out}
+icon=${ICON_NSMBW:-}
+
+fail() {
+    echo "build.sh: error: $*" >&2
+    exit 1
+}
+
+case "$variant" in
+    nsmbw) ;;
+    newer) fail "the variant newer (Newer Super Mario Bros. Wii) is not available yet" ;;
+    *) fail "unknown variant: $variant (available: nsmbw)" ;;
+esac
+build=$work/build-switch-$variant
 if [[ -n "${JOBS:-}" ]]; then
     jobs=$JOBS
 else
@@ -30,9 +52,32 @@ export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH
 mkdir -p "$HOME" "$work/game"
 cd "$repo"
 
-fail() {
-    echo "build.sh: error: $*" >&2
-    exit 1
+# Machine-readable progress (PROGRESS_JSON=1), one JSON object per line on stdout between the
+# human-readable lines, which stay as they are. A frontend reads the lines that start with '{':
+#   {"event":"step","step":"translate","index":3,"total":6,"status":"start|done|error","elapsed_s":N}
+#     elapsed_s: seconds of this step (0 at start); status error is followed by the result line.
+#   {"event":"result","status":"ok","variant":"nsmbw","sd_dir":"...","nro":[{"variant":"nsmbw",
+#     "path":"...","size_bytes":N,"sha256":"..."}],"elapsed_s":N}
+#   {"event":"result","status":"error","variant":"nsmbw","exit_code":N,"elapsed_s":N}
+# Paths are the host's (HOST_OUT). With docker run -t, lines end in \r\n.
+steps=("check game" "unpack game" "translate" "switch deps" "switch build" "copy to output")
+json_str() { # a JSON string literal
+    local s=$1
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    s=${s//$'\t'/\\t}
+    s=${s//$'\r'/\\r}
+    s=${s//$'\n'/\\n}
+    printf '"%s"' "$s"
+}
+progress() { # status [elapsed]: a step line for the current step
+    (( progress_json )) || return 0
+    local i index=0
+    for i in "${!steps[@]}"; do
+        [[ "${steps[$i]}" == "$step_name" ]] && index=$((i + 1))
+    done
+    printf '{"event":"step","step":%s,"index":%d,"total":%d,"status":"%s","elapsed_s":%d}\n' \
+        "$(json_str "$step_name")" "$index" "${#steps[@]}" "$1" "${2:-0}"
 }
 
 t0=$(date +%s)
@@ -42,13 +87,51 @@ step_name=""
 step() {
     local now
     now=$(date +%s)
-    [[ -z "$step_name" ]] || printf '%-26s %5d s\n' "$step_name" $((now - t_step)) >> "$times"
+    if [[ -n "$step_name" ]]; then
+        printf '%-26s %5d s\n' "$step_name" $((now - t_step)) >> "$times"
+        progress done $((now - t_step))
+    fi
     step_name=$1
     t_step=$now
+    [[ -n "$step_name" ]] || return 0
     printf '\n==== [%s] %s\n' "$(date +%H:%M:%S)" "$1"
+    progress start
 }
+on_exit() {
+    local code=$?
+    (( code != 0 && progress_json )) || return 0
+    [[ -z "$step_name" ]] || progress error $(( $(date +%s) - t_step ))
+    printf '{"event":"result","status":"error","variant":%s,"exit_code":%d,"elapsed_s":%d}\n' \
+        "$(json_str "$variant")" "$code" $(( $(date +%s) - t0 ))
+}
+trap on_exit EXIT
 
 step "check game"
+if [[ -n "$icon" ]]; then
+    # The homebrew menu and forwarders show a 256x256 baseline or progressive JPEG.
+    python3 - "$icon" <<'EOF'
+import sys
+data = open(sys.argv[1], "rb").read()
+def bad(why):
+    sys.exit(f"build.sh: error: the icon {why}; it needs to be a 256x256 JPEG")
+if data[:3] != b"\xff\xd8\xff":
+    bad("is not a JPEG file")
+i = 2
+while i + 9 < len(data):
+    if data[i] != 0xFF:
+        bad("is a damaged JPEG file")
+    marker = data[i + 1]
+    if marker in (0xC0, 0xC1, 0xC2):
+        height, width = int.from_bytes(data[i + 5:i + 7], "big"), int.from_bytes(data[i + 7:i + 9], "big")
+        if (width, height) != (256, 256):
+            bad(f"is {width}x{height}")
+        print(f"Icon: {width}x{height} JPEG")
+        break
+    i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+else:
+    bad("has no image size (no baseline or progressive frame)")
+EOF
+fi
 # The disc header names the game and its revision; unpack_game.py then checks main.dol byte for byte.
 if [[ -d "$game" ]]; then
     python3 - "$game" <<'EOF'
@@ -151,7 +234,23 @@ fi
 step "switch build"
 stage=$work/stage
 rm -rf "$stage"
-projects/nsmbw/tools/build-switch.sh "${switch_deps[@]}" --build "$build" --jobs "$jobs" --stage "$stage"
+if [[ -d $work/build-switch ]]; then
+    # Build trees are per variant now (build-switch-<variant>); the old one is not used any more.
+    echo "Deleting the old build tree build-switch in the work volume (now $(basename "$build"))"
+    rm -rf "$work/build-switch"
+fi
+# Always pass the icon, also empty: the CMake cache would otherwise keep the one of an earlier run.
+# A copy named after its content makes a changed picture a changed path, which re-links the .nro.
+icon_arg=-DMKW_SWITCH_NRO_ICON=
+if [[ -n "$icon" ]]; then
+    icon_copy=$work/icons/$variant-$(sha256sum "$icon" | cut -c1-12).jpg
+    mkdir -p "$work/icons"
+    cp -f "$icon" "$icon_copy"
+    icon_arg=-DMKW_SWITCH_NRO_ICON=$icon_copy
+    echo "Icon: $(basename "$icon")"
+fi
+projects/nsmbw/tools/build-switch.sh "${switch_deps[@]}" --build "$build" --jobs "$jobs" --stage "$stage" \
+    --cmake-arg "$icon_arg"
 
 step "copy to output"
 # Replace only the program and its data files: a game/ folder the user put there stays.
@@ -172,4 +271,11 @@ if [[ -d "$sd/game/files" && -d "$sd/game/sys" ]]; then
 else
     echo "Copy the folder switch/nsmbw/ to the root of your SD card and your extracted disc into"
     echo "switch/nsmbw/game/ (so that switch/nsmbw/game/files/ and switch/nsmbw/game/sys/ exist)."
+fi
+if (( progress_json )); then
+    host_sd=${host_out%/}/switch/nsmbw
+    printf '{"event":"result","status":"ok","variant":%s,"sd_dir":%s,"nro":[{"variant":%s,"path":%s,"size_bytes":%d,"sha256":"%s"}],"elapsed_s":%d}\n' \
+        "$(json_str "$variant")" "$(json_str "$host_sd")" "$(json_str "$variant")" \
+        "$(json_str "$host_sd/$(basename "$nro")")" "$(stat -c %s "$nro")" \
+        "$(sha256sum "$nro" | cut -d' ' -f1)" $(( $(date +%s) - t0 ))
 fi
