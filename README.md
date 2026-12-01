@@ -63,8 +63,8 @@ own risk.
   speed. sys-clk sees the game you start hbmenu through, not the `.nro`, so set the profile on that
   game (or as the global profile).
 - Your own **USA `SMNE01` revision 1** disc of New Super Mario Bros. Wii, as a disc image (`.iso`,
-  `.wbfs`, `.rvz` or `.wia`) or extracted with Dolphin. Other regions and revisions are rejected: the port hooks the
-  game at exact addresses.
+  `.wbfs`, `.rvz` or `.wia`) or extracted with Dolphin. Other regions and revisions are rejected:
+  the port hooks the game at exact addresses.
 - To build: Docker on Linux or in WSL2 on Windows (tested: Ubuntu 24.04 in WSL2), about 20 GB of free
   disk and enough memory for 4 jobs (about 5 GB at the peak; tested with 16 GB). Everything else
   comes in a Docker image with pinned versions ([`docker/Dockerfile`](docker/Dockerfile)).

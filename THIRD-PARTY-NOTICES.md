@@ -236,6 +236,15 @@ Code taken from other projects:
   `projects/nsmbw/tools/build-switch-deps.sh` follows its `scripts/prepare-native-deko3d-deps.sh` and
   fetches its two Dawn patcher scripts at that commit, checked by SHA-256. They are GPL-3.0-only.
 
+### Docker build image (`docker/Dockerfile`)
+
+The image `build.sh` builds (and any published copy of it) contains, besides devkitPro's
+`devkitpro/devkita64` base image, the Debian packages and the .NET SDK named in the Dockerfile:
+
+| Component | Version | License | Upstream | Use |
+| --- | --- | --- | --- | --- |
+| nodtool | v2.0.0-alpha.10 (release binary `nodtool-linux-x86_64`) | MIT OR Apache-2.0, Copyright 2021 Luke Street | <https://github.com/encounter/nod> | reads `.rvz`/`.wia` disc images for `unpack_game.py`; license texts in the image at `/usr/local/share/doc/nodtool/` |
+
 ### Prebuilt dependency archive (`build-switch-deps.sh --pack`)
 
 `build-switch.sh --deps` can take Dawn and libuam as a prebuilt archive instead of building them.
