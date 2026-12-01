@@ -27,6 +27,9 @@ struct Descriptor {
     // Windows and Linux: the extracted game in a folder of this name beside the program is used by
     // itself (game_folder.cpp), so a mod's own program, in the same folder, never takes the base game's.
     std::string_view programGameFolder = "game";
+    // Nintendo Switch: every program shares sdmc:/switch/nsmbw/; the game is in programGameFolder
+    // there, and the logs of the last run carry this prefix (log.txt, newer-log.txt, ...).
+    std::string_view switchLogPrefix = {};
 };
 
 // Each public executable links exactly one small provider definition. Keeping

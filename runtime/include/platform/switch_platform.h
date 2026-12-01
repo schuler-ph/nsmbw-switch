@@ -6,13 +6,17 @@
 // wrap. Parts are ported from DriftDroid (dorPXP/driftdroid, GPL-3.0), runtime/src/main.cpp and
 // runtime/src/switch_launcher.cpp.
 //
-// Everything lives in one folder on the SD card:
-//   sdmc:/switch/nsmbw/            nsmbw.nro, the runtime's data files (dsp_coef.bin,
+// Everything lives in one folder on the SD card, shared by nsmbw.nro and newer.nro (Newer Super
+// Mario Bros. Wii, NSMBW_GAME_ID SMNE03):
+//   sdmc:/switch/nsmbw/            nsmbw.nro, newer.nro, the runtime's data files (dsp_coef.bin,
 //                                  initial_pipeline_cache.db, wii_bootstrap/), Config.toml, NAND/,
-//                                  Cache/, Logs/
+//                                  Cache/, Logs/, env.txt and gfx_flags.txt (read by both programs)
+//   sdmc:/switch/nsmbw/NewerWiiSaveData/  Newer's own Config.toml, NAND/ (saves), Cache/, Logs/
 //   sdmc:/switch/nsmbw/game/       the player's own extracted disc (files/ and sys/)
-//   sdmc:/switch/nsmbw/log.txt     stdout of the last run
+//   sdmc:/switch/nsmbw/game-newer/ the same for Newer (RuntimeProduct::programGameFolder)
+//   sdmc:/switch/nsmbw/log.txt     stdout of the last run (newer-log.txt for Newer)
 //   sdmc:/switch/nsmbw/stderr.txt  stderr of the last run, including [switch-crash] lines
+//                                  (newer-stderr.txt for Newer)
 #if defined(__SWITCH__)
 
 #include <cstdint>
@@ -21,10 +25,12 @@
 namespace SwitchPlatform {
 
 inline constexpr const char* kDataDirectory = "sdmc:/switch/nsmbw";
-inline constexpr const char* kGameDirectory = "sdmc:/switch/nsmbw/game";
+
+// sdmc:/switch/nsmbw/<RuntimeProduct::programGameFolder>: game/, or game-newer/ for Newer.
+std::string GameDirectory();
 
 // First thing in RuntimeMain: creates the data folder, sends stdout/stderr to log.txt and
-// stderr.txt (unbuffered, so a crash loses nothing) and, when started through nxlink, also live to
+// stderr.txt (with the product's switchLogPrefix) (unbuffered, so a crash loses nothing) and, when started through nxlink, also live to
 // the PC (nxlink -s), then logs the launch facts (applet type, memory).
 void EarlyInit() noexcept;
 

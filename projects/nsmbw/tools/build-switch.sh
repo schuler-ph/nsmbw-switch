@@ -6,13 +6,14 @@
 # Needs: devkitPro (devkitA64, libnx, deko3d, switch-mesa, switch-tools) and a Dawn + uam built for
 # Switch with aurora-main/cmake/patches/dawn-nintendo-switch-platform.patch (see --dawn-src / --uam),
 # from build-switch-deps.sh or as its prebuilt archive (--deps).
-# The game data is never part of the package: copy your own extracted disc to sdmc:/switch/nsmbw/game/.
+# The game data is never part of the package: copy your own extracted disc to sdmc:/switch/nsmbw/game/
+# (game-newer/ for Newer: --game-id SMNE03 after translating projects/nsmbw/recomp-newer.yml).
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
 Usage: build-switch.sh --dawn-src DIR --dawn-build DIR --uam LIB [--build DIR] [--jobs N] [--stage DIR]
-                       [--cmake-arg ARG]...
+                       [--game-id ID] [--cmake-arg ARG]...
        build-switch.sh --deps ARCHIVE|URL [--deps-sha256 HEX] [--build DIR] ...
 
   --deps ARCHIVE|URL  prebuilt Dawn + uam from build-switch-deps.sh --pack, a file or an http(s) URL,
@@ -26,7 +27,11 @@ Usage: build-switch.sh --dawn-src DIR --dawn-build DIR --uam LIB [--build DIR] [
   --build DIR       CMake build directory (default ../build-wb-switch, outside the Git tree: git apply
                     and FetchContent patches misbehave inside another work tree)
   --jobs N          parallel jobs; translated shards are capped at 4 (about 1 GiB each with GCC)
+  --game-id ID      SMNE01 (default, nsmbw.nro) or SMNE03 (Newer v1.30, newer.nro); must match the
+                    translation in generated/ (recomp.yml or recomp-newer.yml). Use a --build
+                    folder per game ID, or a switch recompiles nearly everything.
   --stage DIR       also lay out an SD-card folder there: DIR/switch/nsmbw/{nsmbw.nro,dsp_coef.bin,...}
+                    (adds to what is there, so both programs can be staged into one folder)
   --cmake-arg ARG   extra configure argument, repeatable (e.g. --cmake-arg -DMKW_SWITCH_PIE_OBJECTS=ON)
 EOF
 }
@@ -41,6 +46,7 @@ stage=""
 deps=""
 deps_sha256=""
 cmake_args=()
+game_id=SMNE01
 # SHA-256 of the archive build-switch-deps.sh --pack makes from its pins with the toolchain of
 # devkitpro/devkita64:20260219 (reproducible: the same pins give the same bytes).
 pinned_deps_sha256=483308448983b70a6277d86e042c56b54c4f9032f680bbf548a4a938975ef244
@@ -55,6 +61,7 @@ while [[ $# -gt 0 ]]; do
         --jobs) jobs=$2; shift 2 ;;
         --stage) stage=$2; shift 2 ;;
         --cmake-arg) cmake_args+=("$2"); shift 2 ;;
+        --game-id) game_id=$2; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) usage; echo "build-switch.sh: unknown argument: $1" >&2; exit 1 ;;
     esac
@@ -64,6 +71,11 @@ fail() {
     echo "build-switch.sh: error: $*" >&2
     exit 1
 }
+case "$game_id" in
+    SMNE01) nro_name=nsmbw; game_folder=game ;;
+    SMNE03) nro_name=newer; game_folder=game-newer ;;
+    *) fail "--game-id must be SMNE01 or SMNE03, not $game_id" ;;
+esac
 
 [[ -n "${DEVKITPRO:-}" ]] || fail "DEVKITPRO is not set (source /etc/profile.d/devkitpro.sh)"
 if [[ -n "$deps" ]]; then
@@ -109,18 +121,18 @@ fi
 
 cmake -S "$repo/runtime" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
-    -DMKW_TRANSLATED_COMPILE_JOBS=4 -DNSMBW_GAME_ID=SMNE01 \
+    -DMKW_TRANSLATED_COMPILE_JOBS=4 -DNSMBW_GAME_ID="$game_id" -DMKW_SWITCH_NRO_NAME="$nro_name" \
     -DAURORA_SWITCH_DAWN_SOURCE_DIR="$dawn_src" -DAURORA_SWITCH_DAWN_BUILD_DIR="$dawn_build" \
     -DAURORA_SWITCH_UAM_LIB="$uam" -DSDL_PTHREADS=ON "${cmake_args[@]}"
 # SDL_PTHREADS=ON up front: the SDL patch only forces it after SDL has chosen its semaphores, so a
 # first configure would get SDL's generic semaphores and only a second one the pthread ones.
 cmake --build "$build" --target nsmbw_nro --parallel "$jobs"
-echo "Done: $build/nsmbw.nro (symbols: $build/WiiCompiled.elf)"
+echo "Done: $build/$nro_name.nro (symbols: $build/WiiCompiled.elf)"
 
 if [[ -n "$stage" ]]; then
     sd=$stage/switch/nsmbw
     mkdir -p "$sd"
-    cp -f "$build/nsmbw.nro" "$build/dsp_coef.bin" "$build/initial_pipeline_cache.db" "$sd/"
+    cp -f "$build/$nro_name.nro" "$build/dsp_coef.bin" "$build/initial_pipeline_cache.db" "$sd/"
     cp -rf "$build/wii_bootstrap" "$sd/"
-    echo "SD layout: $sd (add your extracted disc as $sd/game/)"
+    echo "SD layout: $sd (add your extracted disc as $sd/$game_folder/)"
 fi

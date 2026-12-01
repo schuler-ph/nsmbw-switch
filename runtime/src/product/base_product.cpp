@@ -26,6 +26,7 @@ const Descriptor& Active() noexcept {
               "title/00010000/534d4e45/data/NerSMBW.sav",
               "NewerWiiSaveData",
               "game-newer",
+              "newer-",
           }
         : Descriptor{
               Kind::BaseGame,

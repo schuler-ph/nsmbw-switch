@@ -572,10 +572,11 @@ bool RetailDisc() {
 
 bool EnsureConfigured() {
 #if defined(__SWITCH__)
-    // One fixed place on the SD card, no picker: sdmc:/switch/nsmbw/game holds the player's own
-    // extracted disc (files/ and sys/, as Dolphin's "Extract Entire Disc" makes it). A dvd_root in
-    // Config.toml is only used when that folder is absent.
-    const fs::path fixed = fs::path(SwitchPlatform::kGameDirectory);
+    // One fixed place on the SD card, no picker: sdmc:/switch/nsmbw/game (game-newer for Newer)
+    // holds the player's own extracted disc (files/ and sys/, as Dolphin's "Extract Entire Disc"
+    // makes it). A dvd_root in Config.toml is only used when that folder is absent.
+    const std::string fixedText = SwitchPlatform::GameDirectory();
+    const fs::path fixed = fs::path(fixedText);
     fs::path root = Find(fixed);
     if (root.empty()) {
         root = Find(RuntimeConfigFile::ResolvedDvdRoot());
@@ -587,8 +588,8 @@ bool EnsureConfigured() {
         SwitchPlatform::ShowErrorDialog(
             "The game data is missing or wrong.",
             problem + "\n\nCopy your own extracted " + std::string(RuntimeProduct::Active().discName) +
-                " (the folder with files/ and sys/ that Dolphin's \"Extract Entire Disc\" makes) to "
-                "sdmc:/switch/nsmbw/game/ and start again.");
+                " (the folder with files/ and sys/ that Dolphin's \"Extract Entire Disc\" makes) to " +
+                fixedText + "/ and start again.");
         return false;
     }
     RT_LOGF(RT_TAG_RUNTIME, "game folder: %s\n", RuntimeConfigFile::PathToUtf8(root).c_str());

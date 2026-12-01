@@ -8,6 +8,7 @@
 
 #include "dev_link.h"
 #include "guest_flat_memory.h"
+#include "runtime_product.h"
 
 #include <aurora/aurora.h>
 
@@ -574,8 +575,10 @@ devoptab_t g_teeStdout{};
 devoptab_t g_teeStderr{};
 
 void StartLogTee() noexcept {
-    g_logFile[1] = open("sdmc:/switch/nsmbw/log.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    g_logFile[2] = open("sdmc:/switch/nsmbw/stderr.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    const std::string prefix =
+        std::string(SwitchPlatform::kDataDirectory) + "/" + std::string(RuntimeProduct::Active().switchLogPrefix);
+    g_logFile[1] = open((prefix + "log.txt").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    g_logFile[2] = open((prefix + "stderr.txt").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (__nxlink_host.s_addr != 0 && SwitchPlatform::EnsureSockets()) {
         g_nxlinkSocket = nxlinkConnectToHost(false, false);
     }
@@ -598,6 +601,10 @@ void StartLogThread() noexcept {
 } // namespace
 
 namespace SwitchPlatform {
+
+std::string GameDirectory() {
+    return std::string(kDataDirectory) + "/" + std::string(RuntimeProduct::Active().programGameFolder);
+}
 
 bool EnsureSockets() noexcept {
     static const bool up = R_SUCCEEDED(socketInitializeDefault());
@@ -639,7 +646,7 @@ void EarlyInit() noexcept {
         std::fprintf(stderr, "[switch] guest core %d, process core mask 0x%llx\n",
                      g_switchGuestCore.load(std::memory_order_relaxed), static_cast<unsigned long long>(coreMask));
     }
-    std::fprintf(stderr, "[switch] data folder %s, game folder %s\n", kDataDirectory, kGameDirectory);
+    std::fprintf(stderr, "[switch] data folder %s, game folder %s\n", kDataDirectory, GameDirectory().c_str());
     std::fprintf(stderr, "[switch] nxlink stdio: %s\n", g_nxlinkSocket >= 0 ? "connected" : "off");
     // Horizon has no environment for a launch; sdmc:/switch/nsmbw/gfx_flags.txt stands in for
     // AURORA_GFX_FLAGS (for example "validate" turns Dawn's validation back on).
