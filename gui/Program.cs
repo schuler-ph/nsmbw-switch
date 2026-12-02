@@ -10,8 +10,17 @@ internal static class Program
     {
         // Without a window (also for tests and scripts):
         //   --check                      what Docker the GUI finds; exit code 0 if any
+        //   --lang CODE                  start the window in this language (en, de, es, fr, it, pt-BR, ru, ja, ko, zh)
         //   --build GAME [--newer ZIP] [--out DIR] [--image NAME] [--log FILE]
         //                                one build as the window runs it, progress on stdout or in FILE
+        // --check-strings: every language has every text (exit code 1 lists the missing ones).
+        if (args.Contains("--check-strings"))
+        {
+            var missing = L.MissingKeys().ToList();
+            missing.ForEach(Console.WriteLine);
+            Console.WriteLine($"{L.Languages.Length} languages, {missing.Count} missing texts");
+            return missing.Count == 0 ? 0 : 1;
+        }
         if (args.Contains("--check"))
         {
             var host = DockerHost.Detect();
@@ -23,9 +32,14 @@ internal static class Program
         {
             return Headless(args[build + 1], args);
         }
+        ScreenshotPath = Opt(args, "--screenshot");
+        L.Init();
+        if (Opt(args, "--lang") is { } lang) L.Use(lang);
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
     }
+
+    public static string? ScreenshotPath { get; private set; }
 
     public static string DefaultImage()
     {

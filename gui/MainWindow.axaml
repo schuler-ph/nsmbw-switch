@@ -2,67 +2,68 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NsmbwBuilder.MainWindow"
         Title="NSMBW Switch Builder"
-        Width="760" Height="720" MinWidth="560" MinHeight="560">
+        Width="780" Height="720" MinWidth="580" MinHeight="560">
+  <!-- All texts are set from MainWindow.ApplyTexts() in the chosen language (Strings.cs). -->
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Top" Spacing="4">
-      <TextBlock Text="NSMBW Switch Builder" FontSize="22" FontWeight="SemiBold" />
-      <TextBlock TextWrapping="Wrap" Opacity="0.75"
-                 Text="Builds New Super Mario Bros. Wii (and Newer) for a modded Nintendo Switch from your own disc. Nothing of the game leaves this computer." />
+      <DockPanel>
+        <ComboBox Name="LanguageBox" DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" />
+        <TextBlock Text="NSMBW Switch Builder" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </DockPanel>
+      <TextBlock Name="IntroText" TextWrapping="Wrap" Opacity="0.75" />
       <Border Name="DockerBox" Margin="0,10,0,0" Padding="10,6" CornerRadius="6" Background="#22808080">
         <DockPanel>
-          <Button Name="DockerRetry" DockPanel.Dock="Right" Content="Check again" Click="OnCheckDocker" />
-          <TextBlock Name="DockerText" VerticalAlignment="Center" TextWrapping="Wrap" Text="Looking for Docker…" />
+          <Button Name="DockerRetry" DockPanel.Dock="Right" Click="OnCheckDocker" />
+          <TextBlock Name="DockerText" VerticalAlignment="Center" TextWrapping="Wrap" />
         </DockPanel>
       </Border>
     </StackPanel>
 
     <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
       <ProgressBar Name="Progress" Minimum="0" Maximum="1" Height="8" />
-      <TextBlock Name="StepText" Text=" " Opacity="0.8" />
+      <TextBlock Name="StepText" Text=" " Opacity="0.8" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button Name="OpenOut" Content="Open output folder" IsVisible="False" Click="OnOpenOut" />
-        <Button Name="CancelButton" Content="Cancel" IsEnabled="False" Click="OnCancel" />
-        <Button Name="BuildButton" Content="Build" Classes="accent" IsEnabled="False" Click="OnBuild" />
+        <Button Name="OpenOut" IsVisible="False" Click="OnOpenOut" />
+        <Button Name="CancelButton" IsEnabled="False" Click="OnCancel" />
+        <Button Name="BuildButton" Classes="accent" IsEnabled="False" Click="OnBuild" />
       </StackPanel>
     </StackPanel>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" ColumnDefinitions="140,*,Auto" Margin="0,14,0,0">
-      <TextBlock Grid.Row="0" Text="Disc image" VerticalAlignment="Center" />
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
+      <TextBlock Grid.Row="0" Name="DiscLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
       <Border Grid.Row="0" Grid.Column="1" Name="GameDrop" DragDrop.AllowDrop="True" Margin="0,4"
               BorderBrush="#808080" BorderThickness="1" CornerRadius="6" Padding="10,8">
-        <TextBlock Name="GameText" TextWrapping="Wrap" Opacity="0.8"
-                   Text="Drop New Super Mario Bros. Wii (USA, Rev 1) here: .iso, .wbfs, .rvz, .wia or an extracted folder" />
+        <TextBlock Name="GameText" TextWrapping="Wrap" Opacity="0.8" />
       </Border>
       <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0">
-        <Button Content="File…" Click="OnPickGame" />
-        <Button Content="Folder…" Click="OnPickGameFolder" Margin="4,0,0,0" />
+        <Button Name="GameFileButton" Click="OnPickGame" />
+        <Button Name="GameFolderButton" Click="OnPickGameFolder" Margin="4,0,0,0" />
       </StackPanel>
 
-      <TextBlock Grid.Row="1" Text="Newer (optional)" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="1" Name="NewerLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
       <Border Grid.Row="1" Grid.Column="1" Name="NewerDrop" DragDrop.AllowDrop="True" Margin="0,4"
               BorderBrush="#808080" BorderThickness="1" CornerRadius="6" Padding="10,8">
-        <TextBlock Name="NewerText" TextWrapping="Wrap" Opacity="0.8"
-                   Text="Drop Newer_W_1.30.zip from newerteam.com to also build Newer Super Mario Bros. Wii" />
+        <TextBlock Name="NewerText" TextWrapping="Wrap" Opacity="0.8" />
       </Border>
       <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0">
-        <Button Content="File…" Click="OnPickNewer" />
+        <Button Name="NewerFileButton" Click="OnPickNewer" />
         <Button Content="✕" Click="OnClearNewer" Margin="4,0,0,0" />
       </StackPanel>
 
-      <TextBlock Grid.Row="2" Text="Icons (optional)" VerticalAlignment="Center" />
-      <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,4">
-        <Button Name="IconNsmbwButton" Content="nsmbw.nro icon…" Click="OnPickIconNsmbw" />
-        <Button Name="IconNewerButton" Content="newer.nro icon…" Click="OnPickIconNewer" />
-        <TextBlock VerticalAlignment="Center" Opacity="0.6" Text="256×256 JPEG" />
-      </StackPanel>
+      <TextBlock Grid.Row="2" Name="IconsLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
+      <WrapPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4">
+        <Button Name="IconNsmbwButton" Click="OnPickIconNsmbw" Margin="0,0,8,4" />
+        <Button Name="IconNewerButton" Click="OnPickIconNewer" Margin="0,0,8,4" />
+        <TextBlock Name="IconHint" VerticalAlignment="Center" Opacity="0.6" />
+      </WrapPanel>
 
-      <TextBlock Grid.Row="3" Text="Output folder" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="3" Name="OutLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
       <TextBox Grid.Row="3" Grid.Column="1" Name="OutBox" Margin="0,4" />
-      <Button Grid.Row="3" Grid.Column="2" Content="Folder…" Click="OnPickOut" Margin="6,0,0,0" />
+      <Button Grid.Row="3" Grid.Column="2" Name="OutButton" Click="OnPickOut" Margin="6,0,0,0" />
 
-      <Expander Grid.Row="4" Grid.ColumnSpan="3" Header="Advanced" Margin="0,6">
-        <Grid ColumnDefinitions="140,*" RowDefinitions="Auto">
-          <TextBlock Text="Build image" VerticalAlignment="Center" />
+      <Expander Grid.Row="4" Grid.ColumnSpan="3" Name="AdvancedBox" Margin="0,6">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto">
+          <TextBlock Name="ImageLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBox Grid.Column="1" Name="ImageBox" />
         </Grid>
       </Expander>

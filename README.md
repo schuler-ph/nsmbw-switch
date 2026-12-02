@@ -209,6 +209,10 @@ needs signature patches on the console.
 
 The binaries are not signed: Windows SmartScreen asks once ("More info", "Run anyway"), and on macOS
 open it with right-click, **Open**. On Apple Silicon the build image runs emulated and takes longer.
+The app speaks English, German, Spanish, French, Italian, Portuguese (Brazil), Russian, Japanese,
+Korean and Simplified Chinese (picker at the top right; it starts in your system language). On Linux,
+Japanese, Korean and Chinese need a CJK font such as Noto Sans CJK. Corrections to the texts in
+[`gui/Strings.cs`](gui/Strings.cs) are welcome.
 Without a window: `NsmbwSwitchBuilder --build <disc> [--newer <zip>] [--out <dir>]`.
 
 ## Controls

@@ -12,7 +12,21 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow();
+            desktop.MainWindow = window;
+            if (Program.ScreenshotPath is { } shot)
+            {
+                // --screenshot FILE: render the window into a PNG (for checking translations), then quit.
+                window.Opened += async (_, _) =>
+                {
+                    await Task.Delay(1500);
+                    var size = new Avalonia.PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height);
+                    using var bmp = new Avalonia.Media.Imaging.RenderTargetBitmap(size);
+                    bmp.Render(window);
+                    bmp.Save(shot);
+                    desktop.Shutdown();
+                };
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

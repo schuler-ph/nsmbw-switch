@@ -14,10 +14,13 @@ public partial class MainWindow : Window
     private const int MaxLogChars = 200_000;
 
     private DockerHost? _docker;
+    private bool _dockerChecking = true;
     private string? _game, _newer, _iconNsmbw, _iconNewer;
     private CancellationTokenSource? _cts;
     private readonly StringBuilder _log = new();
     private bool _logDirty;
+    // The status line under the progress bar, as a function so that it follows a language change.
+    private Func<string> _status = () => " ";
 
     public MainWindow()
     {
@@ -27,21 +30,101 @@ public partial class MainWindow : Window
         GameDrop.AddHandler(DragDrop.DropEvent, OnDropGame);
         NewerDrop.AddHandler(DragDrop.DropEvent, OnDropNewer);
         AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
+
+        LanguageBox.ItemsSource = L.Languages.Select(l => l.Name).ToArray();
+        LanguageBox.SelectedIndex = Array.FindIndex(L.Languages, l => l.Code == L.Current);
+        LanguageBox.SelectionChanged += (_, _) =>
+        {
+            var i = LanguageBox.SelectedIndex;
+            if (i >= 0 && L.Languages[i].Code != L.Current) L.Set(L.Languages[i].Code);
+        };
+        L.Changed += ApplyTexts;
+        ApplyTexts();
+
         DispatcherTimer.Run(() => { FlushLog(); return true; }, TimeSpan.FromMilliseconds(250));
         _ = CheckDockerAsync();
+    }
+
+    // ------------------------------------------------------------------ texts
+
+    private void ApplyTexts()
+    {
+        ToolTip.SetTip(LanguageBox, L.T("language"));
+        IntroText.Text = L.T("intro");
+        DockerRetry.Content = L.T("check_again");
+        DiscLabel.Text = L.T("disc_label");
+        GameFileButton.Content = L.T("file_btn");
+        GameFolderButton.Content = L.T("folder_btn");
+        NewerLabel.Text = L.T("newer_label");
+        NewerFileButton.Content = L.T("file_btn");
+        IconsLabel.Text = L.T("icons_label");
+        IconHint.Text = L.T("icon_hint");
+        OutLabel.Text = L.T("out_label");
+        OutButton.Content = L.T("folder_btn");
+        AdvancedBox.Header = L.T("advanced");
+        ImageLabel.Text = L.T("image_label");
+        BuildButton.Content = L.T("build");
+        CancelButton.Content = L.T("cancel");
+        OpenOut.Content = L.T("open_out");
+        ShowGame();
+        ShowNewer();
+        ShowIcons();
+        ShowDocker();
+        StepText.Text = _status();
+    }
+
+    private void SetStatus(Func<string> status)
+    {
+        _status = status;
+        StepText.Text = status();
+    }
+
+    private void ShowGame()
+    {
+        GameText.Text = _game ?? L.T("disc_drop");
+        GameText.Opacity = _game == null ? 0.8 : 1;
+    }
+
+    private void ShowNewer()
+    {
+        NewerText.Text = _newer ?? L.T("newer_drop");
+        NewerText.Opacity = _newer == null ? 0.8 : 1;
+    }
+
+    private void ShowIcons()
+    {
+        IconNsmbwButton.Content = _iconNsmbw == null ? L.T("icon_nsmbw") : "nsmbw: " + Path.GetFileName(_iconNsmbw);
+        IconNewerButton.Content = _iconNewer == null ? L.T("icon_newer") : "newer: " + Path.GetFileName(_iconNewer);
+    }
+
+    private void ShowDocker()
+    {
+        if (_dockerChecking)
+        {
+            DockerText.Text = L.T("docker_looking");
+            return;
+        }
+        if (_docker is null)
+        {
+            var hint = OperatingSystem.IsWindows() ? "hint_windows" : OperatingSystem.IsMacOS() ? "hint_mac" : "hint_linux";
+            DockerText.Text = L.T("docker_missing") + " " + L.T(hint);
+            return;
+        }
+        DockerText.Text = L.T(_docker.Mode == DockerHost.Kind.Wsl ? "docker_found_wsl" : "docker_found", _docker.Version)
+                          + (DockerHost.IsArmMac ? L.T("docker_arm") : "");
     }
 
     // ------------------------------------------------------------------ Docker
 
     private async Task CheckDockerAsync()
     {
-        DockerText.Text = "Looking for Docker…";
+        _dockerChecking = true;
+        ShowDocker();
         DockerRetry.IsEnabled = false;
         _docker = await Task.Run(DockerHost.Detect);
+        _dockerChecking = false;
         DockerRetry.IsEnabled = true;
-        DockerText.Text = _docker is null
-            ? "Docker not found or not running. " + DockerHost.Hint()
-            : $"✔ {_docker.Describe()}" + (DockerHost.IsArmMac ? " (Apple Silicon: the build runs emulated and takes longer)" : "");
+        ShowDocker();
         UpdateBuildButton();
     }
 
@@ -54,12 +137,11 @@ public partial class MainWindow : Window
         var isFolder = Directory.Exists(path);
         if (!isFolder && !GameExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
         {
-            AppendLog($"Not a disc image: {path}");
+            AppendLog(L.T("not_disc", path));
             return;
         }
         _game = path;
-        GameText.Text = path;
-        GameText.Opacity = 1;
+        ShowGame();
         UpdateBuildButton();
     }
 
@@ -67,12 +149,11 @@ public partial class MainWindow : Window
     {
         if (path != null && !Directory.Exists(path) && !path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
-            AppendLog($"Not Newer's zip: {path}");
+            AppendLog(L.T("not_zip", path));
             return;
         }
         _newer = path;
-        NewerText.Text = path ?? "Drop Newer_W_1.30.zip from newerteam.com to also build Newer Super Mario Bros. Wii";
-        NewerText.Opacity = path == null ? 0.8 : 1;
+        ShowNewer();
     }
 
     private static string? FirstPath(DragEventArgs e) =>
@@ -107,36 +188,36 @@ public partial class MainWindow : Window
 
     private async void OnPickGame(object? s, RoutedEventArgs e)
     {
-        if (await PickFile("Disc image", GameExtensions.Select(x => "*" + x).ToArray()) is { } p) SetGame(p);
+        if (await PickFile(L.T("disc_label"), GameExtensions.Select(x => "*" + x).ToArray()) is { } p) SetGame(p);
     }
 
     private async void OnPickGameFolder(object? s, RoutedEventArgs e)
     {
-        if (await PickFolder("Extracted game (files/ and sys/)") is { } p) SetGame(p);
+        if (await PickFolder(L.T("pick_game_folder")) is { } p) SetGame(p);
     }
 
     private async void OnPickNewer(object? s, RoutedEventArgs e)
     {
-        if (await PickFile("Newer zip", "*.zip") is { } p) SetNewer(p);
+        if (await PickFile("Newer_W_1.30.zip", "*.zip") is { } p) SetNewer(p);
     }
 
     private void OnClearNewer(object? s, RoutedEventArgs e) => SetNewer(null);
 
     private async void OnPickIconNsmbw(object? s, RoutedEventArgs e)
     {
-        _iconNsmbw = await PickFile("Icon", "*.jpg", "*.jpeg");
-        IconNsmbwButton.Content = _iconNsmbw == null ? "nsmbw.nro icon…" : "nsmbw: " + Path.GetFileName(_iconNsmbw);
+        _iconNsmbw = await PickFile(L.T("icon_hint"), "*.jpg", "*.jpeg");
+        ShowIcons();
     }
 
     private async void OnPickIconNewer(object? s, RoutedEventArgs e)
     {
-        _iconNewer = await PickFile("Icon", "*.jpg", "*.jpeg");
-        IconNewerButton.Content = _iconNewer == null ? "newer.nro icon…" : "newer: " + Path.GetFileName(_iconNewer);
+        _iconNewer = await PickFile(L.T("icon_hint"), "*.jpg", "*.jpeg");
+        ShowIcons();
     }
 
     private async void OnPickOut(object? s, RoutedEventArgs e)
     {
-        if (await PickFolder("Output folder") is { } p) OutBox.Text = p;
+        if (await PickFolder(L.T("out_label")) is { } p) OutBox.Text = p;
     }
 
     private void UpdateBuildButton() =>
@@ -150,7 +231,7 @@ public partial class MainWindow : Window
         var outDir = (OutBox.Text ?? "").Trim();
         if (outDir.Length == 0)
         {
-            AppendLog("Choose an output folder.");
+            AppendLog(L.T("choose_out"));
             return;
         }
         var image = (ImageBox.Text ?? "").Trim();
@@ -159,7 +240,7 @@ public partial class MainWindow : Window
         CancelButton.IsEnabled = true;
         OpenOut.IsVisible = false;
         Progress.IsIndeterminate = true;
-        StepText.Text = "Preparing…";
+        SetStatus(() => L.T("preparing"));
         var runner = new BuildRunner(_docker);
         runner.Log += AppendLog;
         runner.Step += st => Dispatcher.UIThread.Post(() => ShowStep(st));
@@ -167,10 +248,10 @@ public partial class MainWindow : Window
         {
             if (!await Task.Run(() => runner.HasImage(image)))
             {
-                StepText.Text = "Downloading the build image (once, several GB)…";
+                SetStatus(() => L.T("downloading"));
                 if (!await runner.PullAsync(image, _cts.Token))
                 {
-                    StepText.Text = "Could not download the build image; see the log.";
+                    SetStatus(() => L.T("download_failed"));
                     return;
                 }
             }
@@ -182,19 +263,24 @@ public partial class MainWindow : Window
             {
                 Progress.Value = 1;
                 var mins = result.ElapsedS / 60;
-                StepText.Text = $"Done in {mins} min. Copy the folder switch/ from the output folder to the root of your SD card.";
+                SetStatus(() => L.T("done", mins));
                 foreach (var n in result.Nros)
                     AppendLog($"{n.Variant}: {n.Path} ({n.SizeBytes / 1048576} MiB, SHA-256 {n.Sha256[..16]}…)");
                 OpenOut.IsVisible = true;
             }
+            else if (_cts.IsCancellationRequested)
+            {
+                SetStatus(() => L.T("cancelled"));
+            }
             else
             {
-                StepText.Text = _cts.IsCancellationRequested ? "Cancelled." : $"The build failed (exit code {result.ExitCode}); see the log.";
+                var code = result.ExitCode;
+                SetStatus(() => L.T("failed", code));
             }
         }
         catch (Exception ex)
         {
-            StepText.Text = "Error: " + ex.Message;
+            SetStatus(() => L.T("error", ex.Message));
         }
         finally
         {
@@ -210,18 +296,18 @@ public partial class MainWindow : Window
         Progress.IsIndeterminate = false;
         var done = st.Status == "done" ? st.Index : st.Index - 1;
         Progress.Value = st.Total > 0 ? (double)done / st.Total : 0;
-        StepText.Text = st.Status switch
+        SetStatus(() => st.Status switch
         {
-            "start" => $"Step {st.Index} of {st.Total}: {st.Step}…",
-            "done" => $"Step {st.Index} of {st.Total}: {st.Step} done ({st.ElapsedS} s)",
-            _ => $"Step {st.Index} of {st.Total}: {st.Step} failed",
-        };
+            "start" => L.T("step_start", st.Index, st.Total, L.Step(st.Step)),
+            "done" => L.T("step_done", st.Index, st.Total, L.Step(st.Step), st.ElapsedS),
+            _ => L.T("step_failed", st.Index, st.Total, L.Step(st.Step)),
+        });
     }
 
     private void OnCancel(object? s, RoutedEventArgs e)
     {
         CancelButton.IsEnabled = false;
-        StepText.Text = "Cancelling…";
+        SetStatus(() => L.T("cancelling"));
         _cts?.Cancel();
     }
 
@@ -236,7 +322,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppendLog("Could not open the folder: " + ex.Message);
+            AppendLog(L.T("open_failed", ex.Message));
         }
     }
 
