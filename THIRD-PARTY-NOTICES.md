@@ -245,6 +245,23 @@ The image `build.sh` builds (and any published copy of it) contains, besides dev
 | --- | --- | --- | --- | --- |
 | nodtool | v2.0.0-alpha.10 (release binary `nodtool-linux-x86_64`) | MIT OR Apache-2.0, Copyright 2021 Luke Street | <https://github.com/encounter/nod> | reads `.rvz`/`.wia` disc images for `unpack_game.py`; license texts in the image at `/usr/local/share/doc/nodtool/` |
 
+### Release image (`docker/Dockerfile.release`)
+
+The image `docker/make-release-image.sh` makes for the build GUI is the build image above plus the
+sources of one release (`git archive`, under this repository's licenses) and the prebuilt dependency
+archive below, unchanged. It holds no game data.
+
+### Build GUI (`gui/`)
+
+The GUI binaries (`NsmbwSwitchBuilder`) are self-contained .NET 8 applications and contain:
+
+| Component | Version | License | Upstream | Use |
+| --- | --- | --- | --- | --- |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter | 11.2.3 | MIT, Copyright .NET Foundation and Contributors | <https://github.com/AvaloniaUI/Avalonia> | the window and its controls |
+| Inter (font, in Avalonia.Fonts.Inter) | 4.0 | SIL Open Font License 1.1 | <https://github.com/rsms/inter> | the GUI's text |
+| SkiaSharp, HarfBuzzSharp (Avalonia's dependencies) | as Avalonia 11.2.3 pins them | MIT | <https://github.com/mono/SkiaSharp> | drawing |
+| .NET 8 runtime | 8.0 | MIT | <https://github.com/dotnet/runtime> | self-contained runtime |
+
 ### Prebuilt dependency archive (`build-switch-deps.sh --pack`)
 
 `build-switch.sh --deps` can take Dawn and libuam as a prebuilt archive instead of building them.

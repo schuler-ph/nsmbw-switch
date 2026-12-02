@@ -16,7 +16,7 @@
 #   HOST_OUT        the output folder as the host sees it, for the paths in the JSON result line
 set -euo pipefail
 
-repo=/nsmbw/repo
+repo=${REPO_DIR:-/nsmbw/repo}
 work=/nsmbw/work
 deps=/nsmbw/switch-deps
 variant=${VARIANT:-nsmbw}
@@ -194,7 +194,7 @@ if [[ " ${variants[*]} " == *" newer "* ]]; then
     fi
     mkdir -p /out/switch/nsmbw
     python3 projects/nsmbw/tools/newer_from_riivolution.py "$newer_zip" "$clean" /out/switch/nsmbw/game-newer
-    python3 projects/nsmbw/tools/newer_prelink.py /out/switch/nsmbw/game-newer /nsmbw/game /nsmbw/game-newer
+    python3 projects/nsmbw/tools/newer_prelink.py /out/switch/nsmbw/game-newer "$repo/../game" "$repo/../game-newer"
 fi
 
 step "switch deps"

@@ -1,0 +1,16 @@
+# Release image for the build GUI (ADR-013): the build environment of ./Dockerfile plus the sources of
+# one release and the prebuilt Dawn and libuam (switch-deps-1). Still no game data and nothing derived
+# from it: the GUI mounts the disc image, Newer's zip and the output folder at run time.
+#
+# Made by make-release-image.sh, which prepares the build context (src/, deps/) from a commit.
+ARG BASE=nsmbw-switch-build
+FROM ${BASE}
+
+COPY deps/nsmbw-switch-deps.tar.xz /nsmbw/deps/nsmbw-switch-deps.tar.xz
+COPY src/ /nsmbw/src/
+COPY release-entry.sh /usr/local/bin/nsmbw-build
+RUN chmod 755 /usr/local/bin/nsmbw-build && chmod -R a+rX /nsmbw/src /nsmbw/deps
+
+LABEL org.opencontainers.image.source="https://github.com/schuler-ph/nsmbw-switch" \
+      org.opencontainers.image.description="Builds the Nintendo Switch port of New Super Mario Bros. Wii (and Newer) from your own disc"
+ENTRYPOINT ["/usr/local/bin/nsmbw-build"]
