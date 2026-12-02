@@ -2,13 +2,16 @@
 # Runs inside the image from docker/Dockerfile; started by ../build.sh, which mounts:
 #   /nsmbw/repo (this repository), /game (the extracted disc, read-only), /out (the output folder),
 #   /nsmbw/work and /nsmbw/switch-deps (volumes).
-# Calls the repository's own scripts in order and lays out /out/switch/nsmbw/.
+# Calls the repository's own scripts in order and lays out /out/switch/nsmbw/ (data, nsmbw.nro) and,
+# for Newer, /out/switch/newer/newer.nro.
 # Environment:
 #   JOBS            parallel jobs (default: from the free memory)
 #   GAME_ARG        the game path inside the container
 #   DEPS_ARG        prebuilt Dawn + libuam archive (path or URL), empty: build them
-#   VARIANT         what to build; only nsmbw so far (newer is reserved)
+#   VARIANT         what to build: nsmbw, newer or all
+#   NEWER_ARG       Newer's release zip (or that zip unpacked) inside the container; newer and all
 #   ICON_NSMBW      256x256 JPEG inside the container for nsmbw.nro (empty: libnx's default icon)
+#   ICON_NEWER      the same for newer.nro
 #   PROGRESS_JSON   1: also print one JSON object per line to stdout for frontends (see progress())
 #   HOST_OUT        the output folder as the host sees it, for the paths in the JSON result line
 set -euo pipefail
@@ -19,7 +22,7 @@ deps=/nsmbw/switch-deps
 variant=${VARIANT:-nsmbw}
 progress_json=${PROGRESS_JSON:-0}
 host_out=${HOST_OUT:-/out}
-icon=${ICON_NSMBW:-}
+newer_zip=${NEWER_ARG:-}
 
 fail() {
     echo "build.sh: error: $*" >&2
@@ -27,11 +30,18 @@ fail() {
 }
 
 case "$variant" in
-    nsmbw) ;;
-    newer) fail "the variant newer (Newer Super Mario Bros. Wii) is not available yet" ;;
-    *) fail "unknown variant: $variant (available: nsmbw)" ;;
+    nsmbw) variants=(nsmbw) ;;
+    newer) variants=(newer) ;;
+    all) variants=(nsmbw newer) ;;
+    *) fail "unknown variant: $variant (available: nsmbw, newer, all)" ;;
 esac
-build=$work/build-switch-$variant
+if [[ " ${variants[*]} " == *" newer "* ]]; then
+    [[ -n "$newer_zip" && -e "$newer_zip" ]] || fail "the variant newer needs Newer's zip (--newer)"
+fi
+# Per variant: its translator project, its game folder on the SD, its icon, where its .nro lands.
+project_of() { [[ $1 == newer ]] && echo projects/nsmbw/recomp-newer.yml || echo projects/nsmbw/recomp.yml; }
+game_id_of() { [[ $1 == newer ]] && echo SMNE03 || echo SMNE01; }
+icon_of() { [[ $1 == newer ]] && echo "${ICON_NEWER:-}" || echo "${ICON_NSMBW:-}"; }
 if [[ -n "${JOBS:-}" ]]; then
     jobs=$JOBS
 else
@@ -49,18 +59,24 @@ times=/out/build-times.txt
 # which breaks host tools in the dependency builds).
 export DEVKITA64=$DEVKITPRO/devkitA64
 export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH
-mkdir -p "$HOME" "$work/game"
+mkdir -p "$HOME" "$work/game" "$work/game-newer"
 cd "$repo"
 
 # Machine-readable progress (PROGRESS_JSON=1), one JSON object per line on stdout between the
 # human-readable lines, which stay as they are. A frontend reads the lines that start with '{':
 #   {"event":"step","step":"translate","index":3,"total":6,"status":"start|done|error","elapsed_s":N}
 #     elapsed_s: seconds of this step (0 at start); status error is followed by the result line.
-#   {"event":"result","status":"ok","variant":"nsmbw","sd_dir":"...","nro":[{"variant":"nsmbw",
-#     "path":"...","size_bytes":N,"sha256":"..."}],"elapsed_s":N}
+#     The steps: check game, unpack game, newer game (Newer only), switch deps, then translate <v>
+#     and switch build <v> for each variant v (nsmbw, newer), copy to output.
+#   {"event":"result","status":"ok","variant":"all","sd_dir":"...","nro":[{"variant":"nsmbw",
+#     "path":"...","size_bytes":N,"sha256":"..."},{"variant":"newer",...}],"elapsed_s":N}
 #   {"event":"result","status":"error","variant":"nsmbw","exit_code":N,"elapsed_s":N}
 # Paths are the host's (HOST_OUT). With docker run -t, lines end in \r\n.
-steps=("check game" "unpack game" "translate" "switch deps" "switch build" "copy to output")
+steps=("check game" "unpack game")
+[[ " ${variants[*]} " == *" newer "* ]] && steps+=("newer game")
+steps+=("switch deps")
+for v in "${variants[@]}"; do steps+=("translate $v" "switch build $v"); done
+steps+=("copy to output")
 json_str() { # a JSON string literal
     local s=$1
     s=${s//\\/\\\\}
@@ -107,7 +123,8 @@ on_exit() {
 trap on_exit EXIT
 
 step "check game"
-if [[ -n "$icon" ]]; then
+for icon in "${ICON_NSMBW:-}" "${ICON_NEWER:-}"; do
+    [[ -n "$icon" ]] || continue
     # The homebrew menu and forwarders show a 256x256 baseline or progressive JPEG.
     python3 - "$icon" <<'EOF'
 import sys
@@ -131,7 +148,7 @@ while i + 9 < len(data):
 else:
     bad("has no image size (no baseline or progressive frame)")
 EOF
-fi
+done
 # The disc header names the game and its revision; unpack_game.py then checks main.dol byte for byte.
 if [[ -d "$game" ]]; then
     python3 - "$game" <<'EOF'
@@ -166,33 +183,19 @@ else
 fi
 python3 projects/nsmbw/tools/prelink_rels.py
 
-step "translate"
-# The translator steps of build-linux.sh, without its Linux build (the Switch needs only generated/).
-project=projects/nsmbw/recomp.yml
-logs=$work/logs
-mkdir -p "$logs"
-logged() { # name command...: output to $logs/name.log, its end on failure
-    local name=$1
-    shift
-    if ! "$@" > "$logs/$name.log" 2>&1; then
-        tail -25 "$logs/$name.log" >&2
-        fail "$name failed; full log in the volume: $logs/$name.log"
+if [[ " ${variants[*]} " == *" newer "* ]]; then
+    step "newer game"
+    # Newer from its release zip and the clean game: switch/nsmbw/game-newer/ on the SD card (what
+    # newer.nro reads), then the prelinked main.dol and REL in work/game-newer for the translator.
+    if [[ -f "$game" ]]; then
+        clean=/out/switch/nsmbw/game
+    else
+        clean=$(python3 -c "import sys; sys.path.insert(0, 'projects/nsmbw/tools'); from unpack_game import find_root; from pathlib import Path; print(find_root(Path(sys.argv[1])))" "$game")
     fi
-}
-logged translator-build dotnet build translator/Translator.sln -c Release -v quiet -nologo
-translator=(dotnet translator/src/Translator.Cli/bin/Release/net8.0/Translator.Cli.dll)
-logged translate "${translator[@]}" translate-recursive 0x80004050 --project "$project" \
-    --outdir generated/functions --output-metadata generated/base_translation_output.json \
-    --production-source-bundle generated/base_translation_sources.bin \
-    --no-function-files --prune-stale --threads "$(nproc)"
-grep -E "Recursively translated|skipped" "$logs/translate.log" || true
-logged manifest "${translator[@]}" emit-base-manifest --project "$project" --out build/base \
-    --functions-dir generated/functions --translation-output-metadata generated/base_translation_output.json \
-    --region E
-logged data-init "${translator[@]}" generate-data-init --project "$project"
-logged shards "${translator[@]}" emit-build-shards --project "$project" \
-    --base-metadata generated/base_translation_output.json --base-functions-dir generated/functions \
-    --native-source-dir runtime/src --out generated/build_shards
+    mkdir -p /out/switch/nsmbw
+    python3 projects/nsmbw/tools/newer_from_riivolution.py "$newer_zip" "$clean" /out/switch/nsmbw/game-newer
+    python3 projects/nsmbw/tools/newer_prelink.py /out/switch/nsmbw/game-newer /nsmbw/game /nsmbw/game-newer
+fi
 
 step "switch deps"
 deps_archive=${DEPS_ARG:-}
@@ -231,51 +234,92 @@ else
         --uam "$deps/uam/build-switch/libuam.a")
 fi
 
-step "switch build"
+logs=$work/logs
+mkdir -p "$logs"
+# The translator steps of build-linux.sh, without its Linux build (the Switch needs only generated/).
+logged() { # name command...: output to $logs/name.log, its end on failure
+    local name=$1
+    shift
+    if ! "$@" > "$logs/$name.log" 2>&1; then
+        tail -25 "$logs/$name.log" >&2
+        fail "$name failed; full log in the volume: $logs/$name.log"
+    fi
+}
+logged translator-build dotnet build translator/Translator.sln -c Release -v quiet -nologo
+translator=(dotnet translator/src/Translator.Cli/bin/Release/net8.0/Translator.Cli.dll)
 stage=$work/stage
 rm -rf "$stage"
-if [[ -d $work/build-switch ]]; then
-    # Build trees are per variant now (build-switch-<variant>); the old one is not used any more.
-    echo "Deleting the old build tree build-switch in the work volume (now $(basename "$build"))"
-    rm -rf "$work/build-switch"
-fi
-# Always pass the icon, also empty: the CMake cache would otherwise keep the one of an earlier run.
-# A copy named after its content makes a changed picture a changed path, which re-links the .nro.
-icon_arg=-DMKW_SWITCH_NRO_ICON=
-if [[ -n "$icon" ]]; then
-    icon_copy=$work/icons/$variant-$(sha256sum "$icon" | cut -c1-12).jpg
-    mkdir -p "$work/icons"
-    cp -f "$icon" "$icon_copy"
-    icon_arg=-DMKW_SWITCH_NRO_ICON=$icon_copy
-    echo "Icon: $(basename "$icon")"
-fi
-projects/nsmbw/tools/build-switch.sh "${switch_deps[@]}" --build "$build" --jobs "$jobs" --stage "$stage" \
-    --cmake-arg "$icon_arg"
+for v in "${variants[@]}"; do
+    step "translate $v"
+    project=$(project_of "$v")
+    # The generated sources are one set: each variant translates again (its build tree keeps
+    # what did not change).
+    logged translate "${translator[@]}" translate-recursive 0x80004050 --project "$project" \
+        --outdir generated/functions --output-metadata generated/base_translation_output.json \
+        --production-source-bundle generated/base_translation_sources.bin \
+        --no-function-files --prune-stale --threads "$(nproc)"
+    grep -E "Recursively translated|skipped" "$logs/translate.log" || true
+    logged manifest "${translator[@]}" emit-base-manifest --project "$project" --out build/base \
+        --functions-dir generated/functions --translation-output-metadata generated/base_translation_output.json \
+        --region E
+    logged data-init "${translator[@]}" generate-data-init --project "$project"
+    logged shards "${translator[@]}" emit-build-shards --project "$project" \
+        --base-metadata generated/base_translation_output.json --base-functions-dir generated/functions \
+        --native-source-dir runtime/src --out generated/build_shards
+
+
+    step "switch build $v"
+    build=$work/build-switch-$v
+    icon=$(icon_of "$v")
+    if [[ -d $work/build-switch ]]; then
+        # Build trees are per variant now (build-switch-<variant>); the old one is not used any more.
+        echo "Deleting the old build tree build-switch in the work volume (now $(basename "$build"))"
+        rm -rf "$work/build-switch"
+    fi
+    # Always pass the icon, also empty: the CMake cache would otherwise keep the one of an earlier run.
+    # A copy named after its content makes a changed picture a changed path, which re-links the .nro.
+    icon_arg=-DMKW_SWITCH_NRO_ICON=
+    if [[ -n "$icon" ]]; then
+        icon_copy=$work/icons/$v-$(sha256sum "$icon" | cut -c1-12).jpg
+        mkdir -p "$work/icons"
+        cp -f "$icon" "$icon_copy"
+        icon_arg=-DMKW_SWITCH_NRO_ICON=$icon_copy
+        echo "Icon: $(basename "$icon")"
+    fi
+    projects/nsmbw/tools/build-switch.sh "${switch_deps[@]}" --build "$build" --jobs "$jobs" --stage "$stage" \
+        --game-id "$(game_id_of "$v")" --cmake-arg "$icon_arg"
+
+done
 
 step "copy to output"
-# Replace only the program and its data files: a game/ folder the user put there stays.
+# Replace only the programs and their data files: a game/ folder the user put there stays.
 sd=/out/switch/nsmbw
 mkdir -p "$sd"
 rm -rf "$sd/wii_bootstrap"
-cp -rf "$stage/switch/nsmbw/." "$sd/"
+cp -rf "$stage/switch/." /out/switch/
 step ""
 printf '%-26s %5d s\n' "total" $(( $EPOCHSECONDS - t0 )) >> "$times"
 
 echo
 cat "$times"
-nro=$sd/nsmbw.nro
 echo
-echo "Done: $nro ($(du -m "$nro" | cut -f1) MiB, SHA-256 $(sha256sum "$nro" | cut -c1-16)...)"
+nro_json=""
+for v in "${variants[@]}"; do
+    nro=/out/switch/$v/$v.nro
+    echo "Done: switch/$v/$v.nro ($(du -m "$nro" | cut -f1) MiB, SHA-256 $(sha256sum "$nro" | cut -c1-16)...)"
+    [[ -z "$nro_json" ]] || nro_json+=","
+    nro_json+=$(printf '{"variant":%s,"path":%s,"size_bytes":%d,"sha256":"%s"}' "$(json_str "$v")" \
+        "$(json_str "${host_out%/}/switch/$v/$v.nro")" "$(stat -c %s "$nro")" "$(sha256sum "$nro" | cut -d' ' -f1)")
+done
+folders="switch/nsmbw/"
+[[ " ${variants[*]} " == *" newer "* ]] && folders="switch/nsmbw/ and switch/newer/"
 if [[ -d "$sd/game/files" && -d "$sd/game/sys" ]]; then
-    echo "Copy the folder switch/nsmbw/ to the root of your SD card; the game is already in it (game/)."
+    echo "Copy $folders to the root of your SD card; the game is already in it (switch/nsmbw/game/)."
 else
-    echo "Copy the folder switch/nsmbw/ to the root of your SD card and your extracted disc into"
+    echo "Copy $folders to the root of your SD card and your extracted disc into"
     echo "switch/nsmbw/game/ (so that switch/nsmbw/game/files/ and switch/nsmbw/game/sys/ exist)."
 fi
 if (( progress_json )); then
-    host_sd=${host_out%/}/switch/nsmbw
-    printf '{"event":"result","status":"ok","variant":%s,"sd_dir":%s,"nro":[{"variant":%s,"path":%s,"size_bytes":%d,"sha256":"%s"}],"elapsed_s":%d}\n' \
-        "$(json_str "$variant")" "$(json_str "$host_sd")" "$(json_str "$variant")" \
-        "$(json_str "$host_sd/$(basename "$nro")")" "$(stat -c %s "$nro")" \
-        "$(sha256sum "$nro" | cut -d' ' -f1)" $(( $EPOCHSECONDS - t0 ))
+    printf '{"event":"result","status":"ok","variant":%s,"sd_dir":%s,"nro":[%s],"elapsed_s":%d}\n' \
+        "$(json_str "$variant")" "$(json_str "${host_out%/}/switch/nsmbw")" "$nro_json" $(( $EPOCHSECONDS - t0 ))
 fi

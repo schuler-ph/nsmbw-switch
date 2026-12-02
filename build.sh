@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Builds the Nintendo Switch version (.nro) of New Super Mario Bros. Wii with Docker as the only
-# tool on the host, and lays out the SD card folder <out>/switch/nsmbw/.
+# Builds the Nintendo Switch version (.nro) of New Super Mario Bros. Wii, and with --newer of Newer
+# Super Mario Bros. Wii, with Docker as the only tool on the host, and lays out the SD card folders
+# <out>/switch/nsmbw/ (data, nsmbw.nro) and <out>/switch/newer/ (newer.nro).
 #
 # Usage: ./build.sh <game folder or disc image> [--deps FILE|URL | --build-deps] [--out DIR] [--jobs N] [--clean]
-#                  [--variant nsmbw] [--icon-nsmbw JPEG] [--progress-json]
+#                  [--newer ZIP] [--variant nsmbw|newer|all] [--icon-nsmbw JPEG] [--icon-newer JPEG]
+#                  [--progress-json]
 #
 # The image (docker/Dockerfile) holds only the pinned toolchain. Your game is mounted read-only;
 # everything made from it stays on this machine: generated/ in this repository, the output folder,
@@ -14,7 +16,8 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 Usage: ./build.sh <game folder or disc image> [--deps FILE|URL | --build-deps] [--out DIR] [--jobs N] [--clean]
-                  [--variant nsmbw] [--icon-nsmbw JPEG] [--progress-json]
+                  [--newer ZIP] [--variant nsmbw|newer|all] [--icon-nsmbw JPEG] [--icon-newer JPEG]
+                  [--progress-json]
 
   <game>      New Super Mario Bros. Wii, USA SMNE01 revision 1, extracted with Dolphin's
               Extract Entire Disc (a folder with files/ and sys/), or the disc image itself
@@ -26,9 +29,13 @@ Usage: ./build.sh <game folder or disc image> [--deps FILE|URL | --build-deps] [
   --out DIR   output folder (default: out/ in this repository); the SD card folder is DIR/switch/nsmbw/
   --jobs N    parallel jobs (default: from the free memory, about 1 GiB per job)
   --clean     delete this checkout's work volume (unpacked game, build tree) first
-  --variant V what to build: nsmbw (default, the only one so far; newer is not available yet)
+  --newer ZIP Newer Super Mario Bros. Wii v1.30 as the Newer Team releases it (Newer_W_1.30.zip
+              from newerteam.com, or that zip unpacked). Builds newer.nro beside nsmbw.nro; the
+              Newer game is made from your disc and the zip (switch/nsmbw/game-newer/)
+  --variant V what to build: nsmbw, newer or all (default: nsmbw, all with --newer)
   --icon-nsmbw JPEG  icon of nsmbw.nro in the homebrew menu and in forwarders, a 256x256 JPEG
-              (default: libnx's icon); --icon is the same. --icon-newer is reserved for later
+              (default: libnx's icon); --icon is the same
+  --icon-newer JPEG  the same for newer.nro
   --progress-json  also print one JSON object per line for each step and the result (for
               frontends; also with PROGRESS_JSON=1), see docker/build-in-container.sh
 
@@ -42,8 +49,10 @@ game=""
 out=$repo/out
 jobs=""
 clean=0
-variant=nsmbw
+variant=""
+newer=""
 icon_nsmbw=""
+icon_newer=""
 progress_json=${PROGRESS_JSON:-0}
 [[ "$progress_json" == 1 ]] || progress_json=0
 deps=https://github.com/schuler-ph/nsmbw-switch/releases/download/switch-deps-1/nsmbw-switch-deps.tar.xz
@@ -56,7 +65,8 @@ while [[ $# -gt 0 ]]; do
         --clean) clean=1; shift ;;
         --variant) variant=$2; shift 2 ;;
         --icon|--icon-nsmbw) icon_nsmbw=$2; shift 2 ;;
-        --icon-newer) echo "build.sh: --icon-newer has no effect yet (the variant newer is not available)" >&2; shift 2 ;;
+        --icon-newer) icon_newer=$2; shift 2 ;;
+        --newer) newer=$2; shift 2 ;;
         --progress-json) progress_json=1; shift ;;
         -h|--help) usage; exit 0 ;;
         -*) usage; echo "build.sh: unknown option: $1" >&2; exit 1 ;;
@@ -72,18 +82,32 @@ fail() {
 [[ -n "$game" ]] || { usage; exit 1; }
 [[ -e "$game" ]] || fail "$game does not exist"
 [[ -z "$jobs" || "$jobs" =~ ^[1-9][0-9]*$ ]] || fail "--jobs needs a positive number"
+[[ -n "$variant" ]] || { [[ -n "$newer" ]] && variant=all || variant=nsmbw; }
 case "$variant" in
     nsmbw) ;;
-    newer) fail "the variant newer (Newer Super Mario Bros. Wii) is not available yet" ;;
-    *) fail "unknown variant: $variant (available: nsmbw)" ;;
+    newer|all) [[ -n "$newer" ]] || fail "the variant $variant needs Newer's zip: --newer Newer_W_1.30.zip" ;;
+    *) fail "unknown variant: $variant (available: nsmbw, newer, all)" ;;
 esac
+abspath() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 icon_mount=()
 icon_arg=""
 if [[ -n "$icon_nsmbw" ]]; then
     [[ -f "$icon_nsmbw" ]] || fail "no such file: $icon_nsmbw"
-    icon_nsmbw=$(cd "$(dirname "$icon_nsmbw")" && pwd)/$(basename "$icon_nsmbw")
     icon_arg=/icons/nsmbw.jpg
-    icon_mount=(-v "$icon_nsmbw:$icon_arg:ro")
+    icon_mount=(-v "$(abspath "$icon_nsmbw"):$icon_arg:ro")
+fi
+icon_newer_arg=""
+if [[ -n "$icon_newer" ]]; then
+    [[ -f "$icon_newer" ]] || fail "no such file: $icon_newer"
+    icon_newer_arg=/icons/newer.jpg
+    icon_mount+=(-v "$(abspath "$icon_newer"):$icon_newer_arg:ro")
+fi
+newer_mount=()
+newer_arg=""
+if [[ -n "$newer" ]]; then
+    [[ -e "$newer" ]] || fail "no such file: $newer"
+    newer_arg=/newer/$(basename "$newer")
+    newer_mount=(-v "$(abspath "$newer"):$newer_arg:ro")
 fi
 command -v docker >/dev/null || fail "docker not found: install Docker (https://docs.docker.com/get-docker/)"
 docker info >/dev/null 2>&1 || fail "Docker is not running, or this user may not use it (docker info fails)"
@@ -145,6 +169,7 @@ docker run --rm "${tty[@]}" --init \
     "${game_mount[@]}" \
     "${deps_mount[@]}" \
     "${icon_mount[@]}" \
+    "${newer_mount[@]}" \
     -v "$out:/out" \
     -v "$work_volume:/nsmbw/work" \
     -v "$deps_volume:/nsmbw/switch-deps" \
@@ -153,6 +178,8 @@ docker run --rm "${tty[@]}" --init \
     -e DEPS_ARG="$deps_arg" \
     -e VARIANT="$variant" \
     -e ICON_NSMBW="$icon_arg" \
+    -e ICON_NEWER="$icon_newer_arg" \
+    -e NEWER_ARG="$newer_arg" \
     -e PROGRESS_JSON="$progress_json" \
     -e HOST_OUT="$out" \
     "$image" bash /nsmbw/repo/docker/build-in-container.sh

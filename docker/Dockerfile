@@ -60,12 +60,14 @@ RUN git config --system safe.directory '*'
 # Layout seen by the repository's scripts, which look for their siblings next to the repository:
 #   /nsmbw/repo          the repository (bind mount)
 #   /nsmbw/game          -> work/game: unpacked main.dol and RELs (unpack_game.py, prelink_rels.py)
+#   /nsmbw/game-newer    -> work/game-newer: the same for Newer (newer_prelink.py)
 #   /nsmbw/work          volume per checkout: game/, the Switch build tree, HOME (NuGet cache)
 #   /nsmbw/switch-deps   volume shared by checkouts: Dawn and libuam (build-switch-deps.sh)
 # The mount points are world-writable so that a new volume can be used by any user ID.
 RUN mkdir -p /nsmbw/work /nsmbw/switch-deps \
     && chmod 1777 /nsmbw/work /nsmbw/switch-deps \
-    && ln -s work/game /nsmbw/game
+    && ln -s work/game /nsmbw/game \
+    && ln -s work/game-newer /nsmbw/game-newer
 ENV HOME=/nsmbw/work/home
 
 WORKDIR /nsmbw/repo
