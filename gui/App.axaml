@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NsmbwBuilder.App"
+             xmlns:fonts="clr-namespace:Avalonia.Fonts.Inter;assembly=Avalonia.Fonts.Inter"
              RequestedThemeVariant="Dark">
   <!-- Look: dark, flat cells with 1 px lines, small upper-case monospace labels, numbered colour
        badges, outlined status pills, white primary buttons (after the ArtCraft Launcher). -->
@@ -17,6 +18,7 @@
     <SolidColorBrush x:Key="Amber" Color="#F5A524" />
     <SolidColorBrush x:Key="Blue" Color="#4C8DF6" />
     <SolidColorBrush x:Key="Purple" Color="#8E6CEF" />
+    <FontFamily x:Key="Sans">fonts:Inter#Inter, $Default</FontFamily>
     <FontFamily x:Key="Mono">Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace</FontFamily>
   </Application.Resources>
   <Application.Styles>
@@ -124,6 +126,13 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{StaticResource Faint}" />
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    </Style>
+
+    <Style Selector="Button.choice">
+      <Setter Property="Background" Value="{StaticResource Cell}" />
+    </Style>
+    <Style Selector="Button.choice.chosen">
+      <Setter Property="BorderBrush" Value="{StaticResource Green}" />
     </Style>
 
     <!-- step tabs at the top -->

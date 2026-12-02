@@ -16,7 +16,9 @@ namespace NsmbwBuilder;
 public partial class MainWindow : Window
 {
     private static readonly string[] GameExtensions = [".iso", ".wbfs", ".rvz", ".wia"];
-    private static readonly string[] PageKeys = ["st_system", "st_game", "st_programs", "st_summary", "st_build", "st_install"];
+    private static readonly string[] PageKeys = ["st_system", "st_game", "st_nsmbw", "st_newer", "st_summary", "st_build", "st_install"];
+    // Page numbers.
+    private const int PSystem = 0, PGame = 1, PNsmbw = 2, PNewer = 3, PSummary = 4, PBuild = 5, PInstall = 6;
     private const int MaxLogChars = 300_000;
 
     // Rough durations of the image's steps in seconds (a first build with 8 jobs), for progress and time left.
@@ -33,6 +35,8 @@ public partial class MainWindow : Window
     private string? _game;
     private GameInfo? _gameInfo;
     private bool _newerOn;
+    private bool? _newerChosen;  // the answer on the Newer page, null until asked
+    private int _newerStep;      // 0 ask, 1 zip, 2 icon
     private string? _newer;
     private bool _newerOk;
     private string? _iconNsmbw, _iconNewer;
@@ -107,16 +111,20 @@ public partial class MainWindow : Window
     /// <summary>For screenshots of every page (--demo): a filled-in state without Docker or files.</summary>
     public void Demo(int page)
     {
+        var newerStep = page >= 30 ? page - 30 : -1;  // 30, 31, 32: the Newer page at its first, second, third step
+        if (newerStep >= 0) page = PNewer;
         _dockerState = DockerHost.State.Ready;
         _demoDocker = "29.1.3 (WSL)";
         _game = @"C:\Games\New Super Mario Bros. Wii (USA) (Rev 1).iso";
         _gameInfo = new GameInfo("SMNE01", 1, null);
         _newerOn = true;
-        NewerToggle.IsChecked = true;
+        _newerChosen = true;
+        _newerStep = newerStep >= 0 ? newerStep : 2;
         _newer = @"C:\Users\me\Downloads\Newer_W_1.30.zip";
         _newerOk = true;
-        _maxPage = 5;
-        if (page >= 4)
+        if (newerStep == 0) { _newerChosen = null; _newerOn = false; }
+        _maxPage = PInstall;
+        if (page >= PBuild)
         {
             CreateStepRows(true, false);
             _buildStart = DateTime.Now.AddMinutes(-21);
@@ -127,9 +135,9 @@ public partial class MainWindow : Window
                 r.Seconds = i < 6 ? StepWeight[BaseStep(r.Name)] * 0.9 : 0;
                 if (i == 6) { r.Started = DateTime.Now.AddSeconds(-412); r.Fraction = 0.43; _current = r; }
             }
-            _building = page == 4;
-            _built = page == 5;
-            if (page == 5)
+            _building = page == PBuild;
+            _built = page == PInstall;
+            if (page == PInstall)
             {
                 _steps.ForEach(r => r.Status = "done");
                 _result = new BuildResult(true, null, [], 2135, 0);
@@ -148,23 +156,24 @@ public partial class MainWindow : Window
 
     private void Go(int page, bool force = false)
     {
-        if (!force && (page > _maxPage || _building || (page == 4 && !_building && !_built))) return;
+        if (!force && (page > _maxPage || _building || (page == PBuild && !_building && !_built))) return;
         _page = page;
         ShowPage();
     }
 
     private void ShowPage()
     {
-        var pages = new[] { Page1, Page2, Page3, Page4, Page5, Page6 };
+        var pages = new[] { Page1, Page2, Page3, PageNewer, Page4, Page5, Page6 };
         for (var i = 0; i < pages.Length; i++) pages[i].IsVisible = i == _page;
         for (var i = 0; i < Tabs.Children.Count; i++)
         {
             var tab = (Button)Tabs.Children[i];
             tab.Classes.Set("current", i == _page);
             tab.Classes.Set("done", i < _page);
-            tab.IsEnabled = !_building && (i <= _maxPage) && !(i == 4 && !_built && !_building);
+            tab.IsEnabled = !_building && (i <= _maxPage) && !(i == PBuild && !_built && !_building);
         }
-        if (_page == 3) UpdateSummary();
+        if (_page == PSummary) UpdateSummary();
+        if (_page == PNewer) ShowNewer();
         UpdateNav();
     }
 
@@ -173,48 +182,70 @@ public partial class MainWindow : Window
         0 => _dockerState == DockerHost.State.Ready,
         1 => _game != null && _gameInfo != null
              && (_gameInfo.Supported || (_gameInfo.GameId == null && _gameInfo.Error is not ("not_disc" or "folder"))),
-        2 => !_newerOn || _newerOk,
-        3 => !string.IsNullOrWhiteSpace(OutBox.Text),
+        PNsmbw => true,
+        PNewer => _newerStep switch { 0 => _newerChosen != null, 1 => _newerOk, _ => true },
+        PSummary => !string.IsNullOrWhiteSpace(OutBox.Text),
         _ => true,
     };
 
     private void UpdateNav()
     {
-        BackButton.IsVisible = _page is > 0 and < 4;
+        BackButton.IsVisible = _page is > PSystem and <= PSummary;
         BackButton.Content = L.T("nav_back");
-        NextButton.IsVisible = _page != 5;
+        NextButton.IsVisible = _page != PInstall;
         NextButton.Content = _page switch
         {
-            3 => L.T("nav_build"),
-            4 when _building => L.T("cancel").ToUpperInvariant(),
-            4 => L.T("nav_next"),
+            PSummary => L.T("nav_build"),
+            PBuild when _building => L.T("cancel").ToUpperInvariant(),
             _ => L.T("nav_next"),
         };
-        NextButton.Classes.Set("primary", !(_page == 4 && _building));
-        NextButton.IsEnabled = _page == 4 ? _building || _built : PageDone(_page);
+        NextButton.Classes.Set("primary", !(_page == PBuild && _building));
+        NextButton.IsEnabled = _page == PBuild ? _building || _built : PageDone(_page);
         FooterText.Text = _page switch
         {
             0 when _dockerState != DockerHost.State.Ready => L.T("need_docker"),
             1 when !PageDone(1) => L.T("need_game"),
-            2 when !PageDone(2) => L.T("need_zip"),
+            PNewer when _newerStep == 0 && !PageDone(PNewer) => L.T("need_choice"),
+            PNewer when !PageDone(PNewer) => L.T("need_zip"),
             _ => $"v{Program.Version} · " + (_docker != null || _demoDocker != null ? DockerLine() : ""),
         };
     }
 
-    private void OnBack(object? s, RoutedEventArgs e) => Go(Math.Max(0, _page - 1));
+    private void OnBack(object? s, RoutedEventArgs e)
+    {
+        if (_page == PNewer && _newerStep > 0)
+        {
+            _newerStep--;
+            ShowNewer();
+            UpdateNav();
+            return;
+        }
+        if (_page == PSummary)
+        {
+            _newerStep = _newerOn ? 2 : 0;
+        }
+        Go(Math.Max(0, _page - 1));
+    }
 
     private void OnNext(object? s, RoutedEventArgs e)
     {
-        if (_page == 4)
+        if (_page == PBuild)
         {
             if (_building) { _cts?.Cancel(); NextButton.IsEnabled = false; }
-            else if (_built) { _page = 5; ShowPage(); }
+            else if (_built) { _page = PInstall; ShowPage(); }
             return;
         }
         if (!PageDone(_page)) return;
-        if (_page == 3)
+        if (_page == PSummary)
         {
             _ = BuildAsync();
+            return;
+        }
+        if (_page == PNewer && _newerOn && _newerStep < 2)
+        {
+            _newerStep++;
+            ShowNewer();
+            UpdateNav();
             return;
         }
         _maxPage = Math.Max(_maxPage, _page + 1);
@@ -229,7 +260,7 @@ public partial class MainWindow : Window
         HeaderSub.Text = L.T("header_sub").ToUpperInvariant();
         for (var i = 0; i < Tabs.Children.Count; i++)
             ((Button)Tabs.Children[i]).Content = $"{i + 1:00}  {L.T(PageKeys[i]).ToUpperInvariant()}";
-        foreach (var (label, i) in new[] { (P1Label, 0), (P2Label, 1), (P3Label, 2), (P4Label, 3), (P5Label, 4), (P6Label, 5) })
+        foreach (var (label, i) in new[] { (P1Label, 0), (P2Label, 1), (P3Label, 2), (PNLabel, 3), (P4Label, 4), (P5Label, 5), (P6Label, 6) })
             label.Text = $"{i + 1:00} / {L.T(PageKeys[i]).ToUpperInvariant()}";
 
         P1Title.Text = L.T("p1_title");
@@ -247,13 +278,19 @@ public partial class MainWindow : Window
         FieldRev.Text = L.T("field_rev").ToUpperInvariant();
         FieldRegion.Text = L.T("field_region").ToUpperInvariant();
 
-        P3Title.Text = L.T("p3_title");
-        P3Sub.Text = L.T("p3_sub");
+        P3Title.Text = L.T("p3n_title");
+        P3Sub.Text = L.T("p3n_sub");
         NsmbwDesc.Text = L.T("nsmbw_desc");
         NsmbwPillText.Text = L.T("pill_included");
-        NewerDesc.Text = L.T("newer_desc");
-        NewerToggle.Content = L.T("newer_toggle").ToUpperInvariant();
+        PNTitle.Text = L.T("pn_title");
+        NewerYesTitle.Text = L.T("pn_yes");
+        NewerYesSub.Text = L.T("pn_yes_sub");
+        NewerNoTitle.Text = L.T("pn_no");
+        NewerNoSub.Text = L.T("pn_no_sub");
+        NewerDropText.Text = L.T("newer_drop");
         NewerFileButton.Content = L.T("file_btn").ToUpperInvariant();
+        NewerSiteButton.Content = L.T("btn_newerteam").ToUpperInvariant();
+        NewerIconSub.Text = L.T("pn_icon_sub");
         foreach (var b in new[] { NsmbwIconButton, NewerIconButton }) b.Content = L.T("btn_icon").ToUpperInvariant();
         foreach (var b in new[] { NsmbwIconReset, NewerIconReset }) b.Content = L.T("btn_icon_reset").ToUpperInvariant();
         IconNote.Text = L.T("icon_any");
@@ -280,7 +317,7 @@ public partial class MainWindow : Window
 
         ShowSystem();
         ShowGame();
-        ShowPrograms();
+        ShowNewer();
         UpdateSummary();
         UpdateSteps();
         ShowInstall();
@@ -414,6 +451,7 @@ public partial class MainWindow : Window
     private void ShowGame()
     {
         GameResult.IsVisible = _game != null;
+        GameDrop.IsVisible = _game == null;
         if (_game == null || _gameInfo == null) return;
         GamePath.Text = _game;
         GameId.Text = _gameInfo.GameId ?? "—";
@@ -439,6 +477,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnRemoveGame(object? s, RoutedEventArgs e)
+    {
+        _game = null;
+        _gameInfo = null;
+        ShowGame();
+        UpdateNav();
+    }
+
     private async void OnPickGame(object? s, RoutedEventArgs e)
     {
         if (await PickFile(L.T("disc_label"), GameExtensions.Select(x => "*" + x).ToArray()) is { } p) SetGame(p);
@@ -451,10 +497,34 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ 3 programs
 
-    private void OnNewerToggle(object? s, RoutedEventArgs e)
+    private void OnNewerYes(object? s, RoutedEventArgs e)
     {
-        _newerOn = NewerToggle.IsChecked == true;
-        ShowPrograms();
+        _newerChosen = true;
+        _newerOn = true;
+        _newerStep = 1;
+        ShowNewer();
+        UpdateSummary();
+        UpdateNav();
+    }
+
+    private void OnNewerNo(object? s, RoutedEventArgs e)
+    {
+        _newerChosen = false;
+        _newerOn = false;
+        _newerStep = 0;
+        ShowNewer();
+        UpdateSummary();
+        _maxPage = Math.Max(_maxPage, PSummary);
+        Go(PSummary);
+    }
+
+    private void OnNewerSite(object? s, RoutedEventArgs e) => Open("https://newerteam.com/wii/");
+
+    private void OnRemoveNewer(object? s, RoutedEventArgs e)
+    {
+        _newer = null;
+        _newerOk = false;
+        ShowNewer();
         UpdateNav();
     }
 
@@ -462,26 +532,30 @@ public partial class MainWindow : Window
     {
         _newer = path;
         _newerOk = NewerZip.IsNewer130(path);
-        if (!_newerOn) { _newerOn = true; NewerToggle.IsChecked = true; }
-        ShowPrograms();
+        ShowNewer();
         UpdateNav();
     }
 
-    private void ShowPrograms()
+    private void ShowNewer()
     {
-        NewerDrop.IsVisible = _newerOn;
-        NewerIconRow.IsVisible = _newerOn;
-        NewerIcon.Opacity = _newerOn ? 1 : 0.35;
-        if (!_newerOn)
-            SetPill(NewerPill, NewerPillText, "pill_optional", Res("Muted"));
-        else if (_newer == null)
-            SetPill(NewerPill, NewerPillText, "pill_needs_zip", Res("Amber"));
-        else if (_newerOk)
-            SetPill(NewerPill, NewerPillText, "pill_ready", Res("Green"));
-        else
-            SetPill(NewerPill, NewerPillText, "pill_wrong_zip", Res("Red"));
-        NewerDropText.Text = _newer == null ? L.T("newer_drop")
-            : (_newerOk ? "✔ " : "✕ ") + Path.GetFileName(_newer) + " · " + L.T(_newerOk ? "newer_zip_ok" : "newer_zip_bad");
+        if (PNLabel == null) return;
+        PNSub.Text = L.T(_newerStep switch { 0 => "pn_sub", 1 => "pn_zip_sub", _ => "pn_icon_hint" });
+        PNLabel.Text = $"04 / {L.T("st_newer").ToUpperInvariant()}" + (_newerOn || _newerStep > 0 ? $" · {L.T("substep", _newerStep + 1, 3)}" : "");
+        NewerAsk.IsVisible = _newerStep == 0;
+        NewerYes.Classes.Set("choice", true);
+        NewerNo.Classes.Set("choice", true);
+        NewerYes.Classes.Set("chosen", _newerChosen == true);
+        NewerNo.Classes.Set("chosen", _newerChosen == false);
+        NewerZipStep.IsVisible = _newerStep == 1;
+        NewerDrop.IsVisible = _newer == null;
+        NewerResult.IsVisible = _newer != null;
+        if (_newer != null)
+        {
+            NewerResultName.Text = _newerOk ? "Newer Super Mario Bros. Wii 1.30" : L.T("newer_zip_bad");
+            NewerPath.Text = _newer;
+            SetPill(NewerPill, NewerPillText, _newerOk ? "pill_ready" : "pill_wrong_zip", _newerOk ? Res("Green") : Res("Red"));
+        }
+        NewerIconStep.IsVisible = _newerStep == 2;
     }
 
     private async void OnPickNewer(object? s, RoutedEventArgs e)
@@ -629,8 +703,8 @@ public partial class MainWindow : Window
         _result = null;
         _buildStart = DateTime.Now;
         _cts = new CancellationTokenSource();
-        _maxPage = 4;
-        _page = 4;
+        _maxPage = PBuild;
+        _page = PBuild;
         ApplyTexts();
         ShowPage();
 
@@ -679,10 +753,10 @@ public partial class MainWindow : Window
             _building = false;
             _current = null;
             _cts = null;
-            _maxPage = _built ? 5 : 3;
+            _maxPage = _built ? PInstall : PSummary;
             ApplyTexts();
             ShowPage();
-            if (_built) { _page = 5; ShowPage(); }
+            if (_built) { _page = PInstall; ShowPage(); }
         }
     }
 
@@ -818,8 +892,8 @@ public partial class MainWindow : Window
         _built = false;
         _steps.Clear();
         StepRows.Children.Clear();
-        _maxPage = 3;
-        Go(2);
+        _maxPage = PSummary;
+        Go(PGame);
     }
 
     // ------------------------------------------------------------------ helpers
