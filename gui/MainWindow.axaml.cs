@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -23,9 +22,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        var version = Assembly.GetExecutingAssembly().GetName().Version;
-        ImageBox.Text = $"ghcr.io/schuler-ph/nsmbw-switch-build:v{version?.Major}.{version?.Minor}.{version?.Build}";
-        OutBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "NSMBW Switch");
+        ImageBox.Text = Program.DefaultImage();
+        OutBox.Text = Program.DefaultOut();
         GameDrop.AddHandler(DragDrop.DropEvent, OnDropGame);
         NewerDrop.AddHandler(DragDrop.DropEvent, OnDropNewer);
         AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 
 namespace NsmbwBuilder;
@@ -7,15 +8,70 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // Without a window: NsmbwSwitchBuilder --check prints what it finds (Docker, image) and exits.
+        // Without a window (also for tests and scripts):
+        //   --check                      what Docker the GUI finds; exit code 0 if any
+        //   --build GAME [--newer ZIP] [--out DIR] [--image NAME] [--log FILE]
+        //                                one build as the window runs it, progress on stdout or in FILE
         if (args.Contains("--check"))
         {
             var host = DockerHost.Detect();
             Console.WriteLine(host is null ? "Docker: not found" : $"Docker: {host.Describe()}");
             return host is null ? 1 : 0;
         }
+        var build = Array.IndexOf(args, "--build");
+        if (build >= 0 && build + 1 < args.Length)
+        {
+            return Headless(args[build + 1], args);
+        }
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
+    }
+
+    public static string DefaultImage()
+    {
+        var v = Assembly.GetExecutingAssembly().GetName().Version;
+        return $"ghcr.io/schuler-ph/nsmbw-switch-build:v{v?.Major}.{v?.Minor}.{v?.Build}";
+    }
+
+    public static string DefaultOut() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "NSMBW Switch");
+
+    private static string? Opt(string[] args, string name)
+    {
+        var i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    private static int Headless(string game, string[] args)
+    {
+        var logFile = Opt(args, "--log");
+        using var log = logFile != null ? new StreamWriter(logFile) { AutoFlush = true } : null;
+        void Say(string line)
+        {
+            if (log != null) log.WriteLine(line); else Console.WriteLine(line);
+        }
+        var host = DockerHost.Detect();
+        if (host == null)
+        {
+            Say("Docker not found. " + DockerHost.Hint());
+            return 2;
+        }
+        Say(host.Describe());
+        var image = Opt(args, "--image") ?? DefaultImage();
+        var runner = new BuildRunner(host);
+        runner.Log += Say;
+        runner.Step += s => Say($"[step {s.Index}/{s.Total}] {s.Step}: {s.Status} {s.ElapsedS} s");
+        if (!runner.HasImage(image) && !runner.PullAsync(image, CancellationToken.None).GetAwaiter().GetResult())
+        {
+            Say("Could not get the image " + image);
+            return 3;
+        }
+        var req = new BuildRequest(Path.GetFullPath(game), Opt(args, "--newer") is { } z ? Path.GetFullPath(z) : null,
+            null, null, Path.GetFullPath(Opt(args, "--out") ?? DefaultOut()), image);
+        var result = runner.BuildAsync(req, CancellationToken.None).GetAwaiter().GetResult();
+        foreach (var n in result.Nros) Say($"result {n.Variant} {n.Path} {n.SizeBytes} {n.Sha256}");
+        Say(result.Ok ? $"OK in {result.ElapsedS} s" : $"FAILED (exit {result.ExitCode})");
+        return result.Ok ? 0 : 1;
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

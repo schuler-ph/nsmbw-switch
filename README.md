@@ -68,6 +68,9 @@ own risk.
 - To build: Docker on Linux or in WSL2 on Windows (tested: Ubuntu 24.04 in WSL2), about 20 GB of free
   disk and enough memory for 4 jobs (about 5 GB at the peak; tested with 16 GB). Everything else
   comes in a Docker image with pinned versions ([`docker/Dockerfile`](docker/Dockerfile)).
+- Optional, for [Newer Super Mario Bros. Wii](https://newerteam.com/wii/): the Newer Team's release
+  `Newer_W_1.30.zip` (the Riivolution version). It is built from that zip and your USA revision 1
+  disc; you don't need a patched Newer disc.
 
 > [!NOTE]
 > Nobody here will tell you where to get the game. Dumping your own disc is on you, and links to
@@ -84,6 +87,16 @@ the game ID and revision before it does anything else.
   Entire Disc**. You get a folder with `files` and `sys` in it.
 
 ## Build
+
+### With the build app
+
+[NSMBW Switch Builder](#build-app) is a small app for Windows, macOS and Linux: drop your disc image
+(and, if you want, Newer's zip) into it, press **Build**, and copy the `switch` folder it makes to the
+SD card. It needs only Docker (Docker Desktop, Docker Engine on Linux, or on Windows Docker Engine in
+WSL2) and downloads a ready build image with the sources of its release. See
+[Build app](#build-app) below.
+
+### With build.sh
 
 Clone the repository (in WSL2: inside the Linux file system, not under `/mnt/c`) and run one
 command:
@@ -108,7 +121,11 @@ it builds Dawn and libuam itself); a second run takes about 2 minutes. Options:
 - `--icon-nsmbw <file>` (or `--icon`): a 256×256 JPEG as the icon of `nsmbw.nro` in the homebrew
   menu and in forwarders made from it, instead of libnx's default one. The file is only mounted
   read-only into the container; keep it outside the repository if it isn't your own artwork.
-- `--variant nsmbw` is the default and so far the only variant.
+- `--newer <Newer_W_1.30.zip>` also builds `newer.nro`, Newer Super Mario Bros. Wii, from the Newer
+  Team's Riivolution release and your disc: `newer_from_riivolution.py` applies its
+  `NewerSMBW.xml` to a copy of your game (`switch/nsmbw/game-newer/`), then it is translated like the
+  base game. That adds about 20 minutes. `--variant nsmbw|newer|all` picks what to build (default:
+  `all` with `--newer`, else `nsmbw`); `--icon-newer <file>` is the icon of `newer.nro`.
 - `--progress-json` (or `PROGRESS_JSON=1`) prints, besides the usual log, one JSON object per line
   for each step (`{"event":"step","step":"translate","index":3,"total":6,"status":"done","elapsed_s":95}`)
   and a last line with the path, size and SHA-256 of the `.nro`, for frontends. The format is
@@ -159,12 +176,40 @@ sdmc:/switch/nsmbw/
   game/sys/ ...
 ```
 
-Start `nsmbw` from hbmenu. The first start compiles about 1 700 shaders (about 10 minutes, with a
+With Newer, also copy `out/switch/newer/` to `sdmc:/switch/newer/`. `newer.nro` sits in a folder
+of its own because hbmenu shows one program per folder; it reads its game (`game-newer/`) from
+`sdmc:/switch/nsmbw/` and keeps its saves apart from the base game's (`NewerWiiSaveData/`):
+
+```
+sdmc:/switch/newer/newer.nro
+sdmc:/switch/nsmbw/game-newer/files/ ...
+sdmc:/switch/nsmbw/game-newer/sys/ ...
+```
+
+Start `nsmbw` (or `Newer SMBW`) from hbmenu. The first start compiles about 1 700 shaders (about 10 minutes, with a
 counter in the top left); later starts reuse the cache.
 
 To start it from the HOME menu instead, create a forwarder for `sdmc:/switch/nsmbw/nsmbw.nro` with
 [sphaira](https://github.com/ITotalJustice/sphaira) (Install Forwarder, address space 39-bit); this
 needs signature patches on the console.
+
+## Build app
+
+`NsmbwSwitchBuilder` (Windows `.exe`, Linux and macOS binaries on the release page) does what
+`build.sh` does, without git or a shell:
+
+1. Start Docker. The app shows which Docker it found; on Windows without Docker Desktop it uses
+   Docker Engine inside WSL2.
+2. Drop your disc image (or an extracted folder) on **Disc image**, and optionally
+   `Newer_W_1.30.zip` on **Newer**. Icons (256×256 JPEG) are optional.
+3. Press **Build**. The first build downloads the build image
+   `ghcr.io/schuler-ph/nsmbw-switch-build` (about 4 GB) and takes 20 to 45 minutes; later builds
+   reuse the Docker volume `nsmbw-gui-work`.
+4. Copy the folder `switch` from the output folder to the root of your SD card.
+
+The binaries are not signed: Windows SmartScreen asks once ("More info", "Run anyway"), and on macOS
+open it with right-click, **Open**. On Apple Silicon the build image runs emulated and takes longer.
+Without a window: `NsmbwSwitchBuilder --build <disc> [--newer <zip>] [--out <dir>]`.
 
 ## Controls
 
