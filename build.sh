@@ -3,6 +3,7 @@
 # tool on the host, and lays out the SD card folder <out>/switch/nsmbw/.
 #
 # Usage: ./build.sh <game folder or disc image> [--deps FILE|URL | --build-deps] [--out DIR] [--jobs N] [--clean]
+#                  [--variant nsmbw] [--icon-nsmbw JPEG] [--progress-json]
 #
 # The image (docker/Dockerfile) holds only the pinned toolchain. Your game is mounted read-only;
 # everything made from it stays on this machine: generated/ in this repository, the output folder,
@@ -13,10 +14,11 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 Usage: ./build.sh <game folder or disc image> [--deps FILE|URL | --build-deps] [--out DIR] [--jobs N] [--clean]
+                  [--variant nsmbw] [--icon-nsmbw JPEG] [--progress-json]
 
   <game>      New Super Mario Bros. Wii, USA SMNE01 revision 1, extracted with Dolphin's
               Extract Entire Disc (a folder with files/ and sys/), or the disc image itself
-              (.iso, .wbfs; .rvz and .wia need nodtool)
+              (.iso, .wbfs, .rvz, .wia)
   --deps F|U  prebuilt Dawn + libuam (build-switch-deps.sh --pack), a file or an http(s) URL,
               checked against the SHA-256 pinned in build-switch.sh. Default: the archive of the
               release switch-deps-1 on GitHub; if it can't be downloaded, they are built here
@@ -24,6 +26,11 @@ Usage: ./build.sh <game folder or disc image> [--deps FILE|URL | --build-deps] [
   --out DIR   output folder (default: out/ in this repository); the SD card folder is DIR/switch/nsmbw/
   --jobs N    parallel jobs (default: from the free memory, about 1 GiB per job)
   --clean     delete this checkout's work volume (unpacked game, build tree) first
+  --variant V what to build: nsmbw (default, the only one so far; newer is not available yet)
+  --icon-nsmbw JPEG  icon of nsmbw.nro in the homebrew menu and in forwarders, a 256x256 JPEG
+              (default: libnx's icon); --icon is the same. --icon-newer is reserved for later
+  --progress-json  also print one JSON object per line for each step and the result (for
+              frontends; also with PROGRESS_JSON=1), see docker/build-in-container.sh
 
 Needs Docker (Linux, WSL2 or Docker Desktop) with about 20 GB of free disk and 8 GB of memory.
 The first run takes about half an hour; later runs rebuild only what changed.
@@ -35,6 +42,10 @@ game=""
 out=$repo/out
 jobs=""
 clean=0
+variant=nsmbw
+icon_nsmbw=""
+progress_json=${PROGRESS_JSON:-0}
+[[ "$progress_json" == 1 ]] || progress_json=0
 deps=https://github.com/schuler-ph/nsmbw-switch/releases/download/switch-deps-1/nsmbw-switch-deps.tar.xz
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -43,6 +54,10 @@ while [[ $# -gt 0 ]]; do
         --deps) deps=$2; shift 2 ;;
         --build-deps) deps=""; shift ;;
         --clean) clean=1; shift ;;
+        --variant) variant=$2; shift 2 ;;
+        --icon|--icon-nsmbw) icon_nsmbw=$2; shift 2 ;;
+        --icon-newer) echo "build.sh: --icon-newer has no effect yet (the variant newer is not available)" >&2; shift 2 ;;
+        --progress-json) progress_json=1; shift ;;
         -h|--help) usage; exit 0 ;;
         -*) usage; echo "build.sh: unknown option: $1" >&2; exit 1 ;;
         *) [[ -z "$game" ]] || { usage; exit 1; }; game=$1; shift ;;
@@ -57,6 +72,19 @@ fail() {
 [[ -n "$game" ]] || { usage; exit 1; }
 [[ -e "$game" ]] || fail "$game does not exist"
 [[ -z "$jobs" || "$jobs" =~ ^[1-9][0-9]*$ ]] || fail "--jobs needs a positive number"
+case "$variant" in
+    nsmbw) ;;
+    newer) fail "the variant newer (Newer Super Mario Bros. Wii) is not available yet" ;;
+    *) fail "unknown variant: $variant (available: nsmbw)" ;;
+esac
+icon_mount=()
+icon_arg=""
+if [[ -n "$icon_nsmbw" ]]; then
+    [[ -f "$icon_nsmbw" ]] || fail "no such file: $icon_nsmbw"
+    icon_nsmbw=$(cd "$(dirname "$icon_nsmbw")" && pwd)/$(basename "$icon_nsmbw")
+    icon_arg=/icons/nsmbw.jpg
+    icon_mount=(-v "$icon_nsmbw:$icon_arg:ro")
+fi
 command -v docker >/dev/null || fail "docker not found: install Docker (https://docs.docker.com/get-docker/)"
 docker info >/dev/null 2>&1 || fail "Docker is not running, or this user may not use it (docker info fails)"
 
@@ -116,10 +144,15 @@ docker run --rm "${tty[@]}" --init \
     -v "$repo:/nsmbw/repo" \
     "${game_mount[@]}" \
     "${deps_mount[@]}" \
+    "${icon_mount[@]}" \
     -v "$out:/out" \
     -v "$work_volume:/nsmbw/work" \
     -v "$deps_volume:/nsmbw/switch-deps" \
     -e GAME_ARG="$game_arg" \
     -e JOBS="$jobs" \
     -e DEPS_ARG="$deps_arg" \
+    -e VARIANT="$variant" \
+    -e ICON_NSMBW="$icon_arg" \
+    -e PROGRESS_JSON="$progress_json" \
+    -e HOST_OUT="$out" \
     "$image" bash /nsmbw/repo/docker/build-in-container.sh

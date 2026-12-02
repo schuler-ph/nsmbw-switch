@@ -62,9 +62,9 @@ own risk.
 - [sys-clk](https://github.com/retronx-team/sys-clk) with a docked CPU profile of 1785 MHz, for full
   speed. sys-clk sees the game you start hbmenu through, not the `.nro`, so set the profile on that
   game (or as the global profile).
-- Your own **USA `SMNE01` revision 1** disc of New Super Mario Bros. Wii, as a disc image (`.iso`
-  or `.wbfs`) or extracted with Dolphin. Other regions and revisions are rejected: the port hooks the
-  game at exact addresses.
+- Your own **USA `SMNE01` revision 1** disc of New Super Mario Bros. Wii, as a disc image (`.iso`,
+  `.wbfs`, `.rvz` or `.wia`) or extracted with Dolphin. Other regions and revisions are rejected:
+  the port hooks the game at exact addresses.
 - To build: Docker on Linux or in WSL2 on Windows (tested: Ubuntu 24.04 in WSL2), about 20 GB of free
   disk and enough memory for 4 jobs (about 5 GB at the peak; tested with 16 GB). Everything else
   comes in a Docker image with pinned versions ([`docker/Dockerfile`](docker/Dockerfile)).
@@ -78,9 +78,8 @@ own risk.
 Dump your own disc as an `.iso` or `.wbfs` (for example with CleanRip on a Wii). `build.sh` checks
 the game ID and revision before it does anything else.
 
-- An `.rvz` or `.wia` from Dolphin: right-click the game in Dolphin, **Convert File...**, format
-  ISO. (`projects/nsmbw/tools/unpack_game.py` reads them directly with
-  [nodtool](https://github.com/encounter/nod) on `PATH`, but the Docker build doesn't ship it yet.)
+- An `.rvz` or `.wia` from Dolphin works as it is: the Docker image ships
+  [nodtool](https://github.com/encounter/nod), which reads them.
 - A folder works too: in Dolphin, **Properties** → **Filesystem**, right-click the disc, **Extract
   Entire Disc**. You get a folder with `files` and `sys` in it.
 
@@ -106,6 +105,14 @@ it builds Dawn and libuam itself); a second run takes about 2 minutes. Options:
   download fails, `build.sh` builds them itself (about 10 minutes more). `--build-deps` always builds
   them; `--deps <file or URL>` takes another archive from `build-switch-deps.sh --pack`.
 - `--jobs N` (default: from the free memory, about 1 GB per job), `--out DIR`, `--clean`.
+- `--icon-nsmbw <file>` (or `--icon`): a 256×256 JPEG as the icon of `nsmbw.nro` in the homebrew
+  menu and in forwarders made from it, instead of libnx's default one. The file is only mounted
+  read-only into the container; keep it outside the repository if it isn't your own artwork.
+- `--variant nsmbw` is the default and so far the only variant.
+- `--progress-json` (or `PROGRESS_JSON=1`) prints, besides the usual log, one JSON object per line
+  for each step (`{"event":"step","step":"translate","index":3,"total":6,"status":"done","elapsed_s":95}`)
+  and a last line with the path, size and SHA-256 of the `.nro`, for frontends. The format is
+  described at the top of [`docker/build-in-container.sh`](docker/build-in-container.sh).
 
 Your game never goes into the image. What is made from it stays on your machine: `generated/`,
 `out/` and the Docker volume `nsmbw-work-<id>` (`docker volume rm` removes it).
