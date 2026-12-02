@@ -185,6 +185,10 @@ public static class Copier
 
         // Every MTP call is a round trip to the Switch, so each folder is listed once (file name -> size;
         // null: the folder isn't there) instead of asking per file.
+        //
+        // DBI deletes files, but until the Switch reconnects its listing keeps them under their old name
+        // and size. So nothing here trusts a name that may have existed before: a file is uploaded under a
+        // name of its own, checked there, and only then renamed. A name listed twice counts as unknown.
         private readonly Dictionary<string, Dictionary<string, long>?> _dirs = new(StringComparer.OrdinalIgnoreCase);
 
         private Dictionary<string, long>? Listing(string dir)
@@ -194,8 +198,19 @@ public static class Copier
             try
             {
                 if (_device.DirectoryExists(dir))
-                    files = _device.GetDirectoryInfo(dir).EnumerateFiles()
-                        .ToDictionary(f => f.Name, f => (long)f.Length, StringComparer.OrdinalIgnoreCase);
+                {
+                    files = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var f in _device.GetDirectoryInfo(dir).EnumerateFiles())
+                    {
+                        if (f.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Left over from a copy that was cut off.
+                            try { _device.DeleteFile(dir + "\\" + f.Name); } catch (Exception) { }
+                            continue;
+                        }
+                        files[f.Name] = files.ContainsKey(f.Name) ? -1 : (long)f.Length;
+                    }
+                }
             }
             catch (Exception)
             {
@@ -231,22 +246,22 @@ public static class Copier
             MakeDir(dir);
             var files = _dirs[dir]!;
             var existed = files.Remove(name);
-            if (SkipIfSameSize(rel))
+            // A name that never existed, so the size read back is the new file's and nothing else's.
+            var part = $"{dest}.{Guid.NewGuid():N}.part";
+            using (var s = File.OpenRead(source)) _device.UploadFile(s, part);
+            var size = (long)_device.GetFileInfo(part).Length;
+            if (size != new FileInfo(source).Length)
             {
-                // Game files go straight in: one cut off halfway has the wrong size and is copied again next time.
-                if (existed) _device.DeleteFile(dest);
-                using (var s = File.OpenRead(source)) _device.UploadFile(s, dest);
+                try { _device.DeleteFile(part); } catch (Exception) { }
+                throw new IOException(L.T("copy_verify", rel));
             }
-            else
+            // Swapped in whole: an interrupted copy never leaves half a program or game file under its name.
+            if (existed)
             {
-                // The program itself is swapped in whole, so an interrupted copy never leaves half of it.
-                var part = dest + ".part";
-                if (_device.FileExists(part)) _device.DeleteFile(part);
-                using (var s = File.OpenRead(source)) _device.UploadFile(s, part);
-                if (_device.FileExists(dest)) _device.DeleteFile(dest);
-                _device.Rename(part, name);
+                try { _device.DeleteFile(dest); } catch (Exception) { }
             }
-            files[name] = (long)_device.GetFileInfo(dest).Length;
+            _device.Rename(part, name);
+            files[name] = size;
         }
 
         /// <summary>Whether the Switch is still connected (it may have been unplugged or DBI closed).</summary>
