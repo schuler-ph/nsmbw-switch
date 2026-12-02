@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private static readonly Dictionary<string, double> StepWeight = new()
     {
         ["download image"] = 300, ["check game"] = 2, ["unpack game"] = 35, ["newer game"] = 10, ["switch deps"] = 20,
-        ["translate"] = 35, ["switch build"] = 1000, ["copy to output"] = 5,
+        ["translate"] = 35, ["switch build"] = 700, ["copy to output"] = 5,
     };
 
     private int _page;
@@ -608,7 +608,7 @@ public partial class MainWindow : Window
             sb.Append("   └─ newer.nro            ~120 MB");
         }
         SdTree.Text = sb.ToString().TrimEnd();
-        SumTime.Text = L.T("sum_time_text", _newerOn ? 40 : 22);
+        SumTime.Text = L.T("sum_time_text", _newerOn ? 25 : 14);
         SumDisk.Text = L.T("sum_disk_text", _newerOn ? "1.5" : "0.5", 20);
 
         PreviewTiles.Children.Clear();

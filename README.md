@@ -109,8 +109,9 @@ cd nsmbw-switch
 
 `build.sh` builds the Docker image, checks your game, translates its code, builds the graphics
 libraries (Dawn with deko3d, libuam) and the `.nro`, and puts the SD card folder into
-`out/switch/nsmbw/`. The first run took 20 minutes with 4 jobs on a Ryzen 7 5800X3D (32 minutes when
-it builds Dawn and libuam itself); a second run takes about 2 minutes. Options:
+`out/switch/nsmbw/`. The first run takes about 13 minutes on a Ryzen 7 5800X3D with 16 GB for Docker (more
+when it builds Dawn and libuam itself, or with less memory: translated code compiles as many files at
+once as the free memory allows, about 1.4 GB each); a second run takes about 2 minutes. Options:
 
 - Dawn and libuam come prebuilt from the release
   [`switch-deps-1`](https://github.com/schuler-ph/nsmbw-switch/releases/tag/switch-deps-1) (3.6 MB,
@@ -124,7 +125,7 @@ it builds Dawn and libuam itself); a second run takes about 2 minutes. Options:
 - `--newer <Newer_W_1.30.zip>` also builds `newer.nro`, Newer Super Mario Bros. Wii, from the Newer
   Team's Riivolution release and your disc: `newer_from_riivolution.py` applies its
   `NewerSMBW.xml` to a copy of your game (`switch/nsmbw/game-newer/`), then it is translated like the
-  base game. That adds about 20 minutes. `--variant nsmbw|newer|all` picks what to build (default:
+  base game. That adds about 12 minutes (both together: 25 minutes on that machine). `--variant nsmbw|newer|all` picks what to build (default:
   `all` with `--newer`, else `nsmbw`); `--icon-newer <file>` is the icon of `newer.nro`.
 - `--progress-json` (or `PROGRESS_JSON=1`) prints, besides the usual log, one JSON object per line
   for each step (`{"event":"step","step":"translate","index":3,"total":6,"status":"done","elapsed_s":95}`)
@@ -209,7 +210,7 @@ progress) and **Install** (how to put it on the Switch).
 2. Drop your disc image (or an extracted folder) on **Game**, and optionally `Newer_W_1.30.zip`
    on **Programs**. Icons can be any picture; the app makes the 256×256 JPEG.
 3. Press **Build**. The first build downloads the build image
-   `ghcr.io/schuler-ph/nsmbw-switch-build` (about 4 GB) and takes 20 to 45 minutes; later builds
+   `ghcr.io/schuler-ph/nsmbw-switch-build` (about 4 GB) and takes 15 to 45 minutes, depending on the machine; later builds
    reuse the Docker volume `nsmbw-gui-work`.
 4. Copy the folder `switch` from the output folder to the root of your SD card.
 
