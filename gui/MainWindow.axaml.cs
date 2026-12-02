@@ -191,7 +191,8 @@ public partial class MainWindow : Window
 
     private void UpdateNav()
     {
-        BackButton.IsVisible = _page is > PSystem and <= PSummary;
+        var failed = _page == PBuild && !_building && !_built;
+        BackButton.IsVisible = _page is > PSystem and <= PSummary || failed;
         BackButton.Content = L.T("nav_back");
         NextButton.IsVisible = _page != PInstall;
         NextButton.Content = _page switch
@@ -224,6 +225,11 @@ public partial class MainWindow : Window
         if (_page == PSummary)
         {
             _newerStep = _newerOn ? 2 : 0;
+        }
+        if (_page == PBuild)
+        {
+            Go(PSummary);
+            return;
         }
         Go(Math.Max(0, _page - 1));
     }
@@ -610,6 +616,7 @@ public partial class MainWindow : Window
         }
         SdTree.Text = sb.ToString().TrimEnd();
         SumTime.Text = L.T("sum_time_text", _newerOn ? 25 : 14);
+        SumTimeAgain.Text = L.T("sum_time_again");
         SumDisk.Text = L.T("sum_disk_text", _newerOn ? "1.5" : "0.5", 20);
 
         PreviewTiles.Children.Clear();
