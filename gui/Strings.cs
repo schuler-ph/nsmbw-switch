@@ -8,7 +8,7 @@ namespace NsmbwBuilder;
 /// The GUI's texts in ten languages. Docker's and the build's own output (the log) stay English.
 /// A key missing in a language falls back to English. Translations improve by pull request.
 /// </summary>
-public static class L
+public static partial class L
 {
     public sealed record Language(string Code, string Name);
 
@@ -47,7 +47,9 @@ public static class L
 
     public static string T(string key, params object[] args)
     {
-        var text = Texts.TryGetValue(Current, out var lang) && lang.TryGetValue(key, out var t) ? t
+        var text = Wizard.TryGetValue(Current, out var w) && w.TryGetValue(key, out var wt) ? wt
+            : Texts.TryGetValue(Current, out var lang) && lang.TryGetValue(key, out var t) ? t
+            : Wizard["en"].TryGetValue(key, out var wen) ? wen
             : Texts["en"].TryGetValue(key, out var en) ? en : key;
         return args.Length == 0 ? text : string.Format(text, args);
     }
@@ -692,8 +694,9 @@ public static class L
 
     /// <summary>For tests: every language has every English key.</summary>
     public static IEnumerable<string> MissingKeys() =>
-        from lang in Texts
-        from key in Texts["en"].Keys
-        where !lang.Value.ContainsKey(key)
-        select $"{lang.Key}: {key}";
+        (from lang in Texts from key in Texts["en"].Keys where !lang.Value.ContainsKey(key) select $"{lang.Key}: {key}")
+        .Concat(from code in Languages.Select(l => l.Code)
+                from key in Wizard["en"].Keys
+                where !Wizard.TryGetValue(code, out var w) || !w.ContainsKey(key)
+                select $"{code}: {key} (wizard)");
 }

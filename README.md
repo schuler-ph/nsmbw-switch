@@ -198,10 +198,16 @@ needs signature patches on the console.
 `NsmbwSwitchBuilder` (Windows `.exe`, Linux and macOS binaries on the release page) does what
 `build.sh` does, without git or a shell:
 
+The app walks you through six pages: **System** (is Docker running, enough disk and memory),
+**Game** (it reads the game ID and revision of your disc image before anything runs), **Programs**
+(NSMBW always, Newer if you drop its zip; an icon for each from any picture), **Summary** (what lands
+on the SD card and how it looks in the homebrew menu), **Build** (each step with its time and
+progress) and **Install** (how to put it on the Switch).
+
 1. Start Docker. The app shows which Docker it found; on Windows without Docker Desktop it uses
-   Docker Engine inside WSL2.
-2. Drop your disc image (or an extracted folder) on **Disc image**, and optionally
-   `Newer_W_1.30.zip` on **Newer**. Icons (256×256 JPEG) are optional.
+   Docker Engine inside WSL2. If Docker Desktop is installed but not running, it offers to start it.
+2. Drop your disc image (or an extracted folder) on **Game**, and optionally `Newer_W_1.30.zip`
+   on **Programs**. Icons can be any picture; the app makes the 256×256 JPEG.
 3. Press **Build**. The first build downloads the build image
    `ghcr.io/schuler-ph/nsmbw-switch-build` (about 4 GB) and takes 20 to 45 minutes; later builds
    reuse the Docker volume `nsmbw-gui-work`.

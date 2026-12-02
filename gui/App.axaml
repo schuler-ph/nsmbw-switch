@@ -1,8 +1,198 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NsmbwBuilder.App"
-             RequestedThemeVariant="Default">
+             xmlns:fonts="clr-namespace:Avalonia.Fonts.Inter;assembly=Avalonia.Fonts.Inter"
+             RequestedThemeVariant="Dark">
+  <!-- Look: dark, flat cells with 1 px lines, small upper-case monospace labels, numbered colour
+       badges, outlined status pills, white primary buttons (after the ArtCraft Launcher). -->
+  <Application.Resources>
+    <SolidColorBrush x:Key="Bg" Color="#111214" />
+    <SolidColorBrush x:Key="Cell" Color="#16181B" />
+    <SolidColorBrush x:Key="CellHover" Color="#1C1F23" />
+    <SolidColorBrush x:Key="Line" Color="#2A2D32" />
+    <SolidColorBrush x:Key="Text" Color="#ECECEE" />
+    <SolidColorBrush x:Key="Muted" Color="#8C9098" />
+    <SolidColorBrush x:Key="Faint" Color="#5C6068" />
+    <SolidColorBrush x:Key="Red" Color="#E5484D" />
+    <SolidColorBrush x:Key="Green" Color="#3DD68C" />
+    <SolidColorBrush x:Key="Amber" Color="#F5A524" />
+    <SolidColorBrush x:Key="Blue" Color="#4C8DF6" />
+    <SolidColorBrush x:Key="Purple" Color="#8E6CEF" />
+    <FontFamily x:Key="Sans">fonts:Inter#Inter, $Default</FontFamily>
+    <FontFamily x:Key="Mono">Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace</FontFamily>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource Bg}" />
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
+
+    <!-- cells -->
+    <Style Selector="Border.cell">
+      <Setter Property="Background" Value="{StaticResource Cell}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.drop">
+      <Setter Property="Background" Value="{StaticResource Cell}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Faint}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.drop:pointerover">
+      <Setter Property="Background" Value="{StaticResource CellHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Muted}" />
+    </Style>
+
+    <!-- text -->
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="1.2" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="26" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <!-- number badge and status pill -->
+    <Style Selector="Border.badge">
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.badge > TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#0B0C0E" />
+    </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill > TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="LetterSpacing" Value="1" />
+    </Style>
+
+    <!-- buttons: flat, square, monospace capitals -->
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource CellHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Muted}" />
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#F2F2F3" />
+      <Setter Property="Foreground" Value="#0B0C0E" />
+      <Setter Property="BorderBrush" Value="#F2F2F3" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="#0B0C0E" />
+      <Setter Property="BorderBrush" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Faint}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    </Style>
+
+    <Style Selector="Button.choice">
+      <Setter Property="Background" Value="{StaticResource Cell}" />
+    </Style>
+    <Style Selector="Button.choice.chosen">
+      <Setter Property="BorderBrush" Value="{StaticResource Green}" />
+    </Style>
+
+    <!-- step tabs at the top -->
+    <Style Selector="Button.tab">
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Foreground" Value="{StaticResource Faint}" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Button.tab.done">
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="Button.tab.current">
+      <Setter Property="Background" Value="#F2F2F3" />
+      <Setter Property="Foreground" Value="#0B0C0E" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Button.tab.current:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F2F2F3" />
+      <Setter Property="Foreground" Value="#0B0C0E" />
+    </Style>
+    <Style Selector="Button.tab:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Faint}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    </Style>
+
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{StaticResource Purple}" />
+      <Setter Property="Background" Value="{StaticResource Line}" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="Height" Value="4" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="{StaticResource Cell}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    </Style>
+    <Style Selector="Expander">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="{StaticResource Cell}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
   </Application.Styles>
 </Application>
