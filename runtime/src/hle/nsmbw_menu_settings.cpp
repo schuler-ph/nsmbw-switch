@@ -28,6 +28,8 @@
 #include <cstdint>
 #include <string>
 
+#include "runtime_product.h"
+
 extern "C" void func_800C90F0(CpuContext* ctx);  // LytBase_c::GroupRegister
 extern "C" void func_8015AC30(CpuContext* ctx);  // Pausewindow_c::SelectCursorSetup
 extern "C" void func_8015AD80(CpuContext* ctx);  // Pausewindow_c::initializeState_OpenAnimeEndWait
@@ -35,6 +37,22 @@ extern "C" void func_8015AE70(CpuContext* ctx);  // Pausewindow_c::initializeSta
 extern "C" void func_8015B030(CpuContext* ctx);  // Pausewindow_c::initializeState_HitAnimeEndWait
 extern "C" void func_800D0C00(CpuContext* ctx);  // PauseManager_c::SelectSoundSet (the cursor's move)
 extern "C" void func_800D0CB0(CpuContext* ctx);  // PauseManager_c::KeyChack
+// dCourseSelectMenu_c as translated. Other products than the disc's own game (Newer) patch this
+// menu in their prelinked d_basesNP, and the native port below would undo that.
+extern "C" void func_8077AB70(CpuContext* ctx);
+extern "C" void func_8077AD70(CpuContext* ctx);
+extern "C" void func_8077ADC0(CpuContext* ctx);
+extern "C" void func_8077AE90(CpuContext* ctx);
+extern "C" void func_8077AEF0(CpuContext* ctx);
+extern "C" void func_8077AF10(CpuContext* ctx);
+extern "C" void func_8077AF90(CpuContext* ctx);
+extern "C" void func_8077B000(CpuContext* ctx);
+extern "C" void func_8077B010(CpuContext* ctx);
+extern "C" void func_8077B190(CpuContext* ctx);
+extern "C" void func_8077B1A0(CpuContext* ctx);
+extern "C" void func_8077B1C0(CpuContext* ctx);
+extern "C" void func_8077B230(CpuContext* ctx);
+extern "C" void func_8077B290(CpuContext* ctx);
 
 namespace {
 
@@ -193,6 +211,12 @@ uint32_t SettingsPane(uint32_t window) {
 
 bool MapActive() {
     return LayoutPatch::MapButtonPatched();
+}
+
+// Whether the world map's menu runs the native port: only in the disc's own game.
+bool MapNative() {
+    static const bool native = RuntimeProduct::Active().gameId == "SMNE01";
+    return native;
 }
 
 // The key trigger bits (WPAD buttons) of the player the menus read.
@@ -455,6 +479,10 @@ void ReopenMapMenu() noexcept {
 // create: its layout, animations, groups (Settings' four after the game's 19, copies of Quick Save's
 // on, idle, hit and off), panes and messages. Returns whether the layout's resource was there.
 extern "C" void MapMenuCreate_8077ab70(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077AB70(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     const uint32_t layout = menu + kLayout;
     g_mapSettings = 0;
@@ -498,6 +526,10 @@ extern "C" void MapMenuCreate_8077ab70(CpuContext* ctx) {
 
 // The game's corner cursor onto the button it goes to.
 extern "C" void MapMenuCursorSetup_8077ad70(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077AD70(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     const uint32_t next = Memory::Read32(menu + kMapNext);
     uint32_t pane = 0;
@@ -518,6 +550,10 @@ extern "C" void MapMenuCursorSetup_8077ad70(CpuContext* ctx) {
 
 // StartWait (execute): the world map has opened the menu. Every button plain, the in-animation last.
 extern "C" void MapMenuStartWait_8077adc0(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077ADC0(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     const uint32_t layout = menu + kLayout;
     Call(ctx, kAllAnimeEndSetup, layout);
@@ -535,6 +571,10 @@ extern "C" void MapMenuStartWait_8077adc0(CpuContext* ctx) {
 
 // Open (execute): once the in-animation has played, the cursor's button lights up.
 extern "C" void MapMenuOpen_8077ae90(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077AE90(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     if (!MapAnimating(menu)) {
         MapChangeState(ctx, menu, kMapStateButtonChange);
@@ -543,6 +583,10 @@ extern "C" void MapMenuOpen_8077ae90(CpuContext* ctx) {
 
 // Open (finalize): the cursor starts on Star Coins, or on Settings when back from its window.
 extern "C" void MapMenuOpenEnd_8077aef0(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077AEF0(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     Memory::Write32(menu + kMapNext, g_mapBackToSettings ? kMapSettings : 0);
     Memory::Write32(menu + kMapActive, 0xFFFFFFFFu);
@@ -551,6 +595,10 @@ extern "C" void MapMenuOpenEnd_8077aef0(CpuContext* ctx) {
 
 // ButtonChange (initialize): the old button off (with the cursor sound), the new one on.
 extern "C" void MapMenuButtonChange_8077af10(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077AF10(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     const uint32_t layout = menu + kLayout;
     Call(ctx, kAllAnimeEndSetup, layout);
@@ -566,6 +614,10 @@ extern "C" void MapMenuButtonChange_8077af10(CpuContext* ctx) {
 
 // ButtonChange (execute): once the new button is on, the menu takes input.
 extern "C" void MapMenuButtonChanged_8077af90(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077AF90(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     if (!MapAnimating(menu)) {
         MapChangeState(ctx, menu, kMapStatePauseDisp);
@@ -574,12 +626,20 @@ extern "C" void MapMenuButtonChanged_8077af90(CpuContext* ctx) {
 
 // PauseDisp (initialize): the cursor is placed again.
 extern "C" void MapMenuPauseDispBegin_8077b000(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B000(ctx);
+        return;
+    }
     Memory::Write8(ctx->gpr[3] + kMapPlaceCursor, 1);
 }
 
 // PauseDisp (execute), its input: up and down through the buttons, + (or the game's other way out)
 // closes, 2 or A picks.
 extern "C" void MapMenuInput_8077b010(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B010(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     Memory::Write8(menu + kMapPicked, 0);
     if (Memory::Read8(menu + kMapLocked) != 0) {
@@ -611,11 +671,19 @@ extern "C" void MapMenuInput_8077b010(CpuContext* ctx) {
 
 // PauseDisp (finalize): the cursor goes.
 extern "C" void MapMenuPauseDispEnd_8077b190(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B190(ctx);
+        return;
+    }
     Call(ctx, kSelectCursorCancel, Memory::Read32(kSelectCursor), 4);
 }
 
 // Hit (initialize): the picked button's hit animation.
 extern "C" void MapMenuHit_8077b1a0(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B1A0(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     g_mapSettings = 0;
     Call(ctx, kAnimeStartSetup, menu + kLayout, MapHit(Memory::Read32(menu + kMapNext)), 0);
@@ -625,6 +693,10 @@ extern "C" void MapMenuHit_8077b1a0(CpuContext* ctx) {
 // goes out instead, the settings window opens once it's gone, and when that has closed the menu opens
 // again.
 extern "C" void MapMenuHitWait_8077b1c0(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B1C0(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     if (MapActive() && Memory::Read32(menu + kMapNext) == kMapSettings) {
         if (g_mapSettings == 0 && !MapAnimating(menu)) {
@@ -653,6 +725,10 @@ extern "C" void MapMenuHitWait_8077b1c0(CpuContext* ctx) {
 
 // Exit (initialize): the close sound and the out animation.
 extern "C" void MapMenuExit_8077b230(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B230(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     MapSound(ctx, kSeMenuClose);
     Call(ctx, kAllAnimeEndSetup, menu + kLayout);
@@ -661,6 +737,10 @@ extern "C" void MapMenuExit_8077b230(CpuContext* ctx) {
 
 // Exit (execute): once it has played, the menu is closed and hidden, waiting to be opened.
 extern "C" void MapMenuExitWait_8077b290(CpuContext* ctx) {
+    if (!MapNative()) {
+        func_8077B290(ctx);
+        return;
+    }
     const uint32_t menu = ctx->gpr[3];
     if (!MapAnimating(menu)) {
         Memory::Write8(menu + kMapOpen, 0);

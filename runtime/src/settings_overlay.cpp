@@ -1549,9 +1549,13 @@ void DrawStartupScreen() {
         // the game can start), else in the overlay's font.
 #if defined(__SWITCH__)
         // The Switch port's own credits (schuler-ph/nsmbw-switch); other platforms keep upstream's.
-        constexpr const char* kTitle = "NSMBW for Nintendo Switch";
-        constexpr const char* kCredit =
-            "Switch port by schuler-ph, built on WitherBlitz's NSMBW recompilation and WiiCompiled.";
+        // Newer (SMNE03) names itself and its authors.
+        const bool newer = RuntimeProduct::Active().gameId == "SMNE03";
+        const char* const kTitle = newer ? "Newer SMBW for Nintendo Switch" : "NSMBW for Nintendo Switch";
+        const char* const kCredit =
+            newer ? "Newer Super Mario Bros. Wii by the Newer Team. Switch port by schuler-ph, built on "
+                    "WitherBlitz's NSMBW recompilation and WiiCompiled."
+                  : "Switch port by schuler-ph, built on WitherBlitz's NSMBW recompilation and WiiCompiled.";
         // At the bottom of the screen.
         constexpr const char* kReport = "Report bugs at github.com/schuler-ph/nsmbw-switch";
 #else

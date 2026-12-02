@@ -31,6 +31,7 @@ Usage: build-switch.sh --dawn-src DIR --dawn-build DIR --uam LIB [--build DIR] [
                     translation in generated/ (recomp.yml or recomp-newer.yml). Use a --build
                     folder per game ID, or a switch recompiles nearly everything.
   --stage DIR       also lay out an SD-card folder there: DIR/switch/nsmbw/{nsmbw.nro,dsp_coef.bin,...}
+                    (newer.nro goes to DIR/switch/newer/, its data stays in DIR/switch/nsmbw/)
                     (adds to what is there, so both programs can be staged into one folder)
   --cmake-arg ARG   extra configure argument, repeatable (e.g. --cmake-arg -DMKW_SWITCH_PIE_OBJECTS=ON)
 EOF
@@ -132,7 +133,12 @@ echo "Done: $build/$nro_name.nro (symbols: $build/WiiCompiled.elf)"
 if [[ -n "$stage" ]]; then
     sd=$stage/switch/nsmbw
     mkdir -p "$sd"
-    cp -f "$build/$nro_name.nro" "$build/dsp_coef.bin" "$build/initial_pipeline_cache.db" "$sd/"
+    cp -f "$build/dsp_coef.bin" "$build/initial_pipeline_cache.db" "$sd/"
+    # hbmenu lists one program per folder: newer.nro gets switch/newer/ of its own. Its data (game,
+    # saves, logs, wii_bootstrap) stays in switch/nsmbw/ with nsmbw.nro's (SwitchPlatform::kDataDirectory).
+    nro_dir=$stage/switch/$nro_name
+    mkdir -p "$nro_dir"
+    cp -f "$build/$nro_name.nro" "$nro_dir/"
     cp -rf "$build/wii_bootstrap" "$sd/"
     echo "SD layout: $sd (add your extracted disc as $sd/$game_folder/)"
 fi
