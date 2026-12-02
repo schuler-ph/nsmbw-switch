@@ -150,6 +150,7 @@ public partial class MainWindow : Window
     }
 
     private string? _demoDocker;
+    private bool _starting;
     private bool _checkingDocker;
 
     // ------------------------------------------------------------------ pages
@@ -692,13 +693,28 @@ public partial class MainWindow : Window
 
     private async Task BuildAsync()
     {
-        if (_docker == null || _game == null) return;
+        // One build at a time: the button can be pressed again while the image is looked up.
+        if (_docker == null || _game == null || _building || _starting) return;
+        _starting = true;
+        NextButton.IsEnabled = false;
         var outDir = OutBox.Text!.Trim();
+        foreach (var f in new[] { _game, _newerOn ? _newer : null, _iconNsmbw, _newerOn ? _iconNewer : null })
+        {
+            if (f != null && !File.Exists(f) && !Directory.Exists(f))
+            {
+                AppendLog(L.T("missing_file", f));
+                FooterText.Text = L.T("missing_file", f).ToUpperInvariant();
+                _starting = false;
+                UpdateNav();
+                return;
+            }
+        }
         var image = (ImageBox.Text ?? "").Trim();
         var runner = new BuildRunner(_docker);
         var hasImage = await Task.Run(() => runner.HasImage(image));
         CreateStepRows(_newerOn, !hasImage);
         _building = true;
+        _starting = false;
         _built = false;
         _result = null;
         _buildStart = DateTime.Now;

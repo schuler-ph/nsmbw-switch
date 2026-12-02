@@ -7,6 +7,7 @@ public static partial class L
     {
         ["en"] = new()
         {
+            ["missing_file"] = "This file is gone: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -84,6 +85,7 @@ public static partial class L
         },
         ["de"] = new()
         {
+            ["missing_file"] = "Diese Datei fehlt: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -161,6 +163,7 @@ public static partial class L
         },
         ["es"] = new()
         {
+            ["missing_file"] = "Este archivo ya no está: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -238,6 +241,7 @@ public static partial class L
         },
         ["fr"] = new()
         {
+            ["missing_file"] = "Ce fichier a disparu : {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -315,6 +319,7 @@ public static partial class L
         },
         ["it"] = new()
         {
+            ["missing_file"] = "Questo file non c'è più: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -392,6 +397,7 @@ public static partial class L
         },
         ["pt-BR"] = new()
         {
+            ["missing_file"] = "Este arquivo sumiu: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -469,6 +475,7 @@ public static partial class L
         },
         ["ru"] = new()
         {
+            ["missing_file"] = "Файл не найден: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -546,6 +553,7 @@ public static partial class L
         },
         ["ja"] = new()
         {
+            ["missing_file"] = "ファイルが見つかりません：{0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -623,6 +631,7 @@ public static partial class L
         },
         ["ko"] = new()
         {
+            ["missing_file"] = "파일이 없습니다: {0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",
@@ -700,6 +709,7 @@ public static partial class L
         },
         ["zh"] = new()
         {
+            ["missing_file"] = "找不到此文件：{0}",
             ["st_nsmbw"] = "NSMBW",
             ["st_newer"] = "Newer",
             ["p3n_title"] = "New Super Mario Bros. Wii",

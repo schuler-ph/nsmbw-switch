@@ -11,7 +11,7 @@ internal static class Program
         // Without a window (also for tests and scripts):
         //   --check                      what Docker the GUI finds; exit code 0 if any
         //   --lang CODE                  start the window in this language (en, de, es, fr, it, pt-BR, ru, ja, ko, zh)
-        //   --build GAME [--newer ZIP] [--out DIR] [--image NAME] [--log FILE]
+        //   --build GAME [--newer ZIP] [--icon-nsmbw PIC] [--icon-newer PIC] [--out DIR] [--image NAME] [--log FILE]
         //                                one build as the window runs it, progress on stdout or in FILE
         // --check-strings: every language has every text (exit code 1 lists the missing ones).
         if (args.Contains("--check-strings"))
@@ -100,8 +100,10 @@ internal static class Program
             Say("Could not get the image " + image);
             return 3;
         }
+        string? Icon(string option, string name) =>
+            Opt(args, option) is { } src ? IconTool.MakeIcon(Path.GetFullPath(src), name) : null;
         var req = new BuildRequest(Path.GetFullPath(game), Opt(args, "--newer") is { } z ? Path.GetFullPath(z) : null,
-            null, null, Path.GetFullPath(Opt(args, "--out") ?? DefaultOut()), image);
+            Icon("--icon-nsmbw", "nsmbw"), Icon("--icon-newer", "newer"), Path.GetFullPath(Opt(args, "--out") ?? DefaultOut()), image);
         var result = runner.BuildAsync(req, CancellationToken.None).GetAwaiter().GetResult();
         foreach (var n in result.Nros) Say($"result {n.Variant} {n.Path} {n.SizeBytes} {n.Sha256}");
         Say(result.Ok ? $"OK in {result.ElapsedS} s" : $"FAILED (exit {result.ExitCode})");

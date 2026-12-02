@@ -38,7 +38,7 @@ public sealed class BuildRunner
     public async Task<BuildResult> BuildAsync(BuildRequest r, CancellationToken ct)
     {
         Directory.CreateDirectory(r.OutDir);
-        _container = $"nsmbw-build-{Environment.ProcessId}-{DateTime.Now:HHmmss}";
+        _container = $"nsmbw-build-{Guid.NewGuid():N}"[..24];
         var gameName = System.IO.Path.GetFileName(r.Game.TrimEnd('/', '\\'));
         var args = new List<string> { "run", "--rm", "--init", "--name", _container };
         if (DockerHost.UserArg() is { } user) args.AddRange(["--user", user]);
@@ -61,10 +61,14 @@ public sealed class BuildRunner
             args.AddRange(["-v", $"{_docker.MountPath(r.NewerZip)}:/newer/{zipName}:ro", "-e", $"NEWER_ARG=/newer/{zipName}"]);
             variant = "all";
         }
-        if (r.IconNsmbw != null)
-            args.AddRange(["-v", $"{_docker.MountPath(r.IconNsmbw)}:/icons/nsmbw.jpg:ro", "-e", "ICON_NSMBW=/icons/nsmbw.jpg"]);
-        if (r.IconNewer != null && r.NewerZip != null)
-            args.AddRange(["-v", $"{_docker.MountPath(r.IconNewer)}:/icons/newer.jpg:ro", "-e", "ICON_NEWER=/icons/newer.jpg"]);
+        var iconDir = System.IO.Path.Combine(r.OutDir, ".nsmbw-icons");
+        foreach (var (icon, name, env) in new[] { (r.IconNsmbw, "nsmbw", "ICON_NSMBW"), (r.NewerZip != null ? r.IconNewer : null, "newer", "ICON_NEWER") })
+        {
+            if (icon == null) continue;
+            Directory.CreateDirectory(iconDir);
+            File.Copy(icon, System.IO.Path.Combine(iconDir, name + ".jpg"), true);
+            args.AddRange(["-e", $"{env}=/out/.nsmbw-icons/{name}.jpg"]);
+        }
         args.AddRange([
             "-v", $"{_docker.MountPath(r.OutDir)}:/out",
             "-v", $"{WorkVolume}:/nsmbw/work",
