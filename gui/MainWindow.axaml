@@ -2,74 +2,284 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NsmbwBuilder.MainWindow"
         Title="NSMBW Switch Builder"
-        Width="780" Height="720" MinWidth="580" MinHeight="560">
-  <!-- All texts are set from MainWindow.ApplyTexts() in the chosen language (Strings.cs). -->
-  <DockPanel Margin="20">
-    <StackPanel DockPanel.Dock="Top" Spacing="4">
+        Width="1000" Height="760" MinWidth="820" MinHeight="620">
+  <!-- A wizard in six pages; every text is set from MainWindow.ApplyTexts() (Strings.cs). -->
+  <DockPanel>
+    <!-- header -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,12">
       <DockPanel>
         <ComboBox Name="LanguageBox" DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" />
-        <TextBlock Text="NSMBW Switch Builder" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="NSMBW" FontSize="20" FontWeight="Black" />
+            <TextBlock Text="·SWITCH" FontSize="20" FontWeight="Black" Foreground="{StaticResource Red}" />
+          </StackPanel>
+          <Border Background="#F2F2F3" Padding="6,2" VerticalAlignment="Center">
+            <TextBlock Text="BUILDER" FontFamily="{StaticResource Mono}" FontSize="11" FontWeight="Bold"
+                       LetterSpacing="1.2" Foreground="#0B0C0E" />
+          </Border>
+          <TextBlock Name="HeaderSub" Classes="label" VerticalAlignment="Center" />
+        </StackPanel>
       </DockPanel>
-      <TextBlock Name="IntroText" TextWrapping="Wrap" Opacity="0.75" />
-      <Border Name="DockerBox" Margin="0,10,0,0" Padding="10,6" CornerRadius="6" Background="#22808080">
-        <DockPanel>
-          <Button Name="DockerRetry" DockPanel.Dock="Right" Click="OnCheckDocker" />
-          <TextBlock Name="DockerText" VerticalAlignment="Center" TextWrapping="Wrap" />
-        </DockPanel>
-      </Border>
-    </StackPanel>
+    </Border>
 
-    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
-      <ProgressBar Name="Progress" Minimum="0" Maximum="1" Height="8" />
-      <TextBlock Name="StepText" Text=" " Opacity="0.8" TextWrapping="Wrap" />
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button Name="OpenOut" IsVisible="False" Click="OnOpenOut" />
-        <Button Name="CancelButton" IsEnabled="False" Click="OnCancel" />
-        <Button Name="BuildButton" Classes="accent" IsEnabled="False" Click="OnBuild" />
-      </StackPanel>
-    </StackPanel>
+    <!-- step tabs -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+      <StackPanel Name="Tabs" Orientation="Horizontal" />
+    </Border>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
-      <TextBlock Grid.Row="0" Name="DiscLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
-      <Border Grid.Row="0" Grid.Column="1" Name="GameDrop" DragDrop.AllowDrop="True" Margin="0,4"
-              BorderBrush="#808080" BorderThickness="1" CornerRadius="6" Padding="10,8">
-        <TextBlock Name="GameText" TextWrapping="Wrap" Opacity="0.8" />
-      </Border>
-      <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0">
-        <Button Name="GameFileButton" Click="OnPickGame" />
-        <Button Name="GameFolderButton" Click="OnPickGameFolder" Margin="4,0,0,0" />
-      </StackPanel>
+    <!-- footer -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="20,10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Name="BackButton" Click="OnBack" />
+          <Button Name="NextButton" Classes="primary" MinWidth="140" Click="OnNext" />
+        </StackPanel>
+        <TextBlock Name="FooterText" Classes="label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
 
-      <TextBlock Grid.Row="1" Name="NewerLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
-      <Border Grid.Row="1" Grid.Column="1" Name="NewerDrop" DragDrop.AllowDrop="True" Margin="0,4"
-              BorderBrush="#808080" BorderThickness="1" CornerRadius="6" Padding="10,8">
-        <TextBlock Name="NewerText" TextWrapping="Wrap" Opacity="0.8" />
-      </Border>
-      <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0">
-        <Button Name="NewerFileButton" Click="OnPickNewer" />
-        <Button Content="✕" Click="OnClearNewer" Margin="4,0,0,0" />
-      </StackPanel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Panel Margin="20,18,20,20">
 
-      <TextBlock Grid.Row="2" Name="IconsLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
-      <WrapPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4">
-        <Button Name="IconNsmbwButton" Click="OnPickIconNsmbw" Margin="0,0,8,4" />
-        <Button Name="IconNewerButton" Click="OnPickIconNewer" Margin="0,0,8,4" />
-        <TextBlock Name="IconHint" VerticalAlignment="Center" Opacity="0.6" />
-      </WrapPanel>
+        <!-- 1 system -->
+        <StackPanel Name="Page1" Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Name="P1Label" Classes="label" />
+            <TextBlock Name="P1Title" Classes="h1" />
+            <TextBlock Name="P1Sub" Classes="muted" />
+          </StackPanel>
+          <UniformGrid Columns="3">
+            <Border Classes="cell" Margin="0,0,-1,0">
+              <StackPanel Spacing="10">
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" Name="DockerPill" Classes="pill"><TextBlock Name="DockerPillText" /></Border>
+                  <Border Classes="badge" Background="{StaticResource Blue}"><TextBlock Text="01" /></Border>
+                </DockPanel>
+                <TextBlock Text="Docker" Classes="h2" />
+                <TextBlock Name="DockerText" Classes="muted" />
+                <WrapPanel>
+                  <Button Name="DockerAction" Click="OnDockerAction" Margin="0,0,8,6" />
+                  <Button Name="DockerRetry" Click="OnCheckDocker" Margin="0,0,8,6" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="cell" Margin="0,0,-1,0">
+              <StackPanel Spacing="10">
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" Name="DiskPill" Classes="pill"><TextBlock Name="DiskPillText" /></Border>
+                  <Border Classes="badge" Background="{StaticResource Amber}"><TextBlock Text="02" /></Border>
+                </DockPanel>
+                <TextBlock Name="DiskTitle" Classes="h2" />
+                <TextBlock Name="DiskText" Classes="muted" />
+              </StackPanel>
+            </Border>
+            <Border Classes="cell">
+              <StackPanel Spacing="10">
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" Name="MemPill" Classes="pill"><TextBlock Name="MemPillText" /></Border>
+                  <Border Classes="badge" Background="{StaticResource Purple}"><TextBlock Text="03" /></Border>
+                </DockPanel>
+                <TextBlock Name="MemTitle" Classes="h2" />
+                <TextBlock Name="MemText" Classes="muted" />
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+        </StackPanel>
 
-      <TextBlock Grid.Row="3" Name="OutLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
-      <TextBox Grid.Row="3" Grid.Column="1" Name="OutBox" Margin="0,4" />
-      <Button Grid.Row="3" Grid.Column="2" Name="OutButton" Click="OnPickOut" Margin="6,0,0,0" />
+        <!-- 2 game -->
+        <StackPanel Name="Page2" Spacing="14" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Name="P2Label" Classes="label" />
+            <TextBlock Name="P2Title" Classes="h1" />
+            <TextBlock Name="P2Sub" Classes="muted" />
+          </StackPanel>
+          <Border Name="GameDrop" Classes="drop" DragDrop.AllowDrop="True" MinHeight="150">
+            <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+              <TextBlock Text="⤓" FontSize="34" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" />
+              <TextBlock Name="GameDropText" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <Button Name="GameFileButton" Click="OnPickGame" />
+                <Button Name="GameFolderButton" Click="OnPickGameFolder" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Name="GameResult" Classes="cell" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+              <TextBlock Name="GameName" Classes="h2" />
+              <Border Grid.Column="1" Name="GamePill" Classes="pill"><TextBlock Name="GamePillText" /></Border>
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Name="GamePath" Classes="mono" Foreground="{StaticResource Muted}"
+                         Margin="0,4,0,10" TextTrimming="CharacterEllipsis" />
+              <UniformGrid Grid.Row="2" Grid.ColumnSpan="2" Columns="3">
+                <StackPanel Spacing="2"><TextBlock Name="FieldId" Classes="label" /><TextBlock Name="GameId" Classes="mono" FontSize="15" /></StackPanel>
+                <StackPanel Spacing="2"><TextBlock Name="FieldRev" Classes="label" /><TextBlock Name="GameRev" Classes="mono" FontSize="15" /></StackPanel>
+                <StackPanel Spacing="2"><TextBlock Name="FieldRegion" Classes="label" /><TextBlock Name="GameRegion" Classes="mono" FontSize="15" /></StackPanel>
+              </UniformGrid>
+            </Grid>
+          </Border>
+        </StackPanel>
 
-      <Expander Grid.Row="4" Grid.ColumnSpan="3" Name="AdvancedBox" Margin="0,6">
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto">
-          <TextBlock Name="ImageLabel" VerticalAlignment="Center" Margin="0,0,12,0" />
-          <TextBox Grid.Column="1" Name="ImageBox" />
-        </Grid>
-      </Expander>
+        <!-- 3 programs -->
+        <StackPanel Name="Page3" Spacing="14" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Name="P3Label" Classes="label" />
+            <TextBlock Name="P3Title" Classes="h1" />
+            <TextBlock Name="P3Sub" Classes="muted" />
+          </StackPanel>
+          <UniformGrid Columns="2">
+            <!-- NSMBW -->
+            <Border Classes="cell" Margin="0,0,-1,0">
+              <StackPanel Spacing="12">
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" Classes="pill" BorderBrush="{StaticResource Green}">
+                    <TextBlock Name="NsmbwPillText" Foreground="{StaticResource Green}" />
+                  </Border>
+                  <Border Classes="badge" Background="{StaticResource Red}"><TextBlock Text="01" /></Border>
+                </DockPanel>
+                <DockPanel>
+                  <Border DockPanel.Dock="Left" BorderBrush="{StaticResource Line}" BorderThickness="1" Width="98" Height="98" Margin="0,0,14,0">
+                    <Panel><TextBlock Text="?" FontSize="40" FontWeight="Bold" Foreground="#4A5260" HorizontalAlignment="Center" VerticalAlignment="Center" /><Image Name="NsmbwIcon" Stretch="UniformToFill" /></Panel>
+                  </Border>
+                  <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="NSMBW" FontSize="22" FontWeight="Bold" />
+                      <TextBlock Text=" Switch" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Red}" />
+                    </StackPanel>
+                    <TextBlock Name="NsmbwDesc" Classes="muted" />
+                    <TextBlock Text="sdmc:/switch/nsmbw/nsmbw.nro" Classes="mono" Foreground="{StaticResource Faint}" />
+                  </StackPanel>
+                </DockPanel>
+                <WrapPanel>
+                  <Button Name="NsmbwIconButton" Click="OnPickIconNsmbw" Margin="0,0,8,6" />
+                  <Button Name="NsmbwIconReset" Click="OnResetIconNsmbw" Margin="0,0,8,6" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <!-- Newer -->
+            <Border Classes="cell">
+              <StackPanel Spacing="12">
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" Name="NewerPill" Classes="pill"><TextBlock Name="NewerPillText" /></Border>
+                  <Border Classes="badge" Background="{StaticResource Green}"><TextBlock Text="02" /></Border>
+                </DockPanel>
+                <DockPanel>
+                  <Border DockPanel.Dock="Left" BorderBrush="{StaticResource Line}" BorderThickness="1" Width="98" Height="98" Margin="0,0,14,0">
+                    <Panel><TextBlock Text="?" FontSize="40" FontWeight="Bold" Foreground="#4A5260" HorizontalAlignment="Center" VerticalAlignment="Center" /><Image Name="NewerIcon" Stretch="UniformToFill" /></Panel>
+                  </Border>
+                  <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="Newer" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Green}" />
+                      <TextBlock Text=" SMBW" FontSize="22" FontWeight="Bold" />
+                    </StackPanel>
+                    <TextBlock Name="NewerDesc" Classes="muted" />
+                    <TextBlock Text="sdmc:/switch/newer/newer.nro" Classes="mono" Foreground="{StaticResource Faint}" />
+                  </StackPanel>
+                </DockPanel>
+                <CheckBox Name="NewerToggle" IsCheckedChanged="OnNewerToggle" />
+                <Border Name="NewerDrop" Classes="drop" DragDrop.AllowDrop="True" Padding="12">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Name="NewerFileButton" Click="OnPickNewer" VerticalAlignment="Center" />
+                    <TextBlock Name="NewerDropText" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
+                  </DockPanel>
+                </Border>
+                <WrapPanel Name="NewerIconRow">
+                  <Button Name="NewerIconButton" Click="OnPickIconNewer" Margin="0,0,8,6" />
+                  <Button Name="NewerIconReset" Click="OnResetIconNewer" Margin="0,0,8,6" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+          <TextBlock Name="IconNote" Classes="muted" FontSize="12" />
+        </StackPanel>
 
-      <TextBox Grid.Row="5" Grid.ColumnSpan="3" Name="LogBox" Margin="0,8,0,0" IsReadOnly="True" AcceptsReturn="True"
-               TextWrapping="NoWrap" FontFamily="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="11" />
-    </Grid>
+        <!-- 4 summary -->
+        <StackPanel Name="Page4" Spacing="14" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Name="P4Label" Classes="label" />
+            <TextBlock Name="P4Title" Classes="h1" />
+            <TextBlock Name="P4Sub" Classes="muted" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,*">
+            <StackPanel Margin="0,0,-1,0">
+              <Border Classes="cell" Margin="0,0,0,-1">
+                <StackPanel Spacing="6">
+                  <TextBlock Name="SumOutLabel" Classes="label" />
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Name="OutButton" Click="OnPickOut" Margin="8,0,0,0" />
+                    <TextBox Name="OutBox" />
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+              <Border Classes="cell" Margin="0,0,0,-1">
+                <StackPanel Spacing="6">
+                  <TextBlock Name="SumTreeLabel" Classes="label" />
+                  <TextBlock Name="SdTree" Classes="mono" LineHeight="20" />
+                </StackPanel>
+              </Border>
+              <Border Classes="cell">
+                <UniformGrid Columns="2">
+                  <StackPanel Spacing="4"><TextBlock Name="SumTimeLabel" Classes="label" /><TextBlock Name="SumTime" TextWrapping="Wrap" /></StackPanel>
+                  <StackPanel Spacing="4"><TextBlock Name="SumDiskLabel" Classes="label" /><TextBlock Name="SumDisk" TextWrapping="Wrap" /></StackPanel>
+                </UniformGrid>
+              </Border>
+            </StackPanel>
+            <Border Grid.Column="1" Classes="cell">
+              <StackPanel Spacing="10">
+                <TextBlock Name="PreviewLabel" Classes="label" />
+                <!-- a small copy of the homebrew menu's row -->
+                <Border Background="#6FD1F5" Padding="14,16">
+                  <StackPanel Name="PreviewTiles" Orientation="Horizontal" Spacing="12" />
+                </Border>
+                <TextBlock Name="PreviewNote" Classes="muted" FontSize="12" />
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Expander Name="AdvancedBox">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Name="ImageLabel" Classes="label" VerticalAlignment="Center" Margin="0,0,12,0" />
+              <TextBox Name="ImageBox" />
+            </DockPanel>
+          </Expander>
+        </StackPanel>
+
+        <!-- 5 build -->
+        <StackPanel Name="Page5" Spacing="14" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Name="P5Label" Classes="label" />
+            <TextBlock Name="P5Title" Classes="h1" />
+          </StackPanel>
+          <Border Classes="cell">
+            <StackPanel Spacing="10">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Name="BuildClock" Classes="mono" FontSize="13" />
+                <TextBlock Name="BuildNow" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+              <ProgressBar Name="Progress" Minimum="0" Maximum="1" />
+              <TextBlock Name="BuildOverall" Classes="mono" Foreground="{StaticResource Muted}" />
+            </StackPanel>
+          </Border>
+          <StackPanel Name="StepRows" />
+          <Expander Name="LogBox">
+            <TextBox Name="LogText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" Height="240"
+                     FontFamily="{StaticResource Mono}" FontSize="11" />
+          </Expander>
+        </StackPanel>
+
+        <!-- 6 install -->
+        <StackPanel Name="Page6" Spacing="14" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Name="P6Label" Classes="label" />
+            <TextBlock Name="P6Title" Classes="h1" />
+            <TextBlock Name="P6Sub" Classes="muted" />
+          </StackPanel>
+          <StackPanel Name="InstallSteps" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Name="OpenOut" Classes="primary" Click="OnOpenOut" />
+            <Button Name="AgainButton" Click="OnAgain" />
+          </StackPanel>
+        </StackPanel>
+
+      </Panel>
+    </ScrollViewer>
   </DockPanel>
 </Window>

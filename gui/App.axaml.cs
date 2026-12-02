@@ -13,6 +13,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var window = new MainWindow();
+            if (Program.DemoPage is { } page) window.Demo(page);
             desktop.MainWindow = window;
             if (Program.ScreenshotPath is { } shot)
             {

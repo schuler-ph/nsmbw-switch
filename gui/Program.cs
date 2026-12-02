@@ -21,6 +21,14 @@ internal static class Program
             Console.WriteLine($"{L.Languages.Length} languages, {missing.Count} missing texts");
             return missing.Count == 0 ? 0 : 1;
         }
+        // --inspect PATH: what the wizard reads from a disc image or Newer zip (for support questions).
+        if (Opt(args, "--inspect") is { } inspect)
+        {
+            var g = GameInfo.Read(inspect);
+            Console.WriteLine($"game: id={g.GameId ?? "-"} rev={g.Revision?.ToString() ?? "-"} supported={g.Supported} error={g.Error ?? "-"}");
+            Console.WriteLine($"newer 1.30 zip: {NewerZip.IsNewer130(inspect)}");
+            return 0;
+        }
         if (args.Contains("--check"))
         {
             var host = DockerHost.Detect();
@@ -33,6 +41,8 @@ internal static class Program
             return Headless(args[build + 1], args);
         }
         ScreenshotPath = Opt(args, "--screenshot");
+        // --demo N (with --screenshot): page N (0-5) filled with example data, for checking the design.
+        DemoPage = int.TryParse(Opt(args, "--demo"), out var demo) ? demo : null;
         L.Init();
         if (Opt(args, "--lang") is { } lang) L.Use(lang);
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
@@ -40,6 +50,16 @@ internal static class Program
     }
 
     public static string? ScreenshotPath { get; private set; }
+    public static int? DemoPage { get; private set; }
+
+    public static string Version
+    {
+        get
+        {
+            var v = Assembly.GetExecutingAssembly().GetName().Version;
+            return $"{v?.Major}.{v?.Minor}.{v?.Build}";
+        }
+    }
 
     public static string DefaultImage()
     {

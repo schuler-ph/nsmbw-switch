@@ -42,6 +42,54 @@ public sealed class DockerHost
         return null;
     }
 
+    public enum State { Ready, Stopped, Missing }
+
+    /// <summary>Docker ready to build, installed but not running, or not there at all.</summary>
+    public static (DockerHost? Host, State State) Probe()
+    {
+        if (Detect() is { } host) return (host, State.Ready);
+        var cli = Run("docker", ["--version"], 10000) is { Code: 0 };
+        return (null, cli || DesktopApp() != null ? State.Stopped : State.Missing);
+    }
+
+    /// <summary>Docker Desktop's program, if it is installed (Windows, macOS).</summary>
+    public static string? DesktopApp()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Docker", "Docker", "Docker Desktop.exe");
+            return File.Exists(exe) ? exe : null;
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            return Directory.Exists("/Applications/Docker.app") ? "/Applications/Docker.app" : null;
+        }
+        return null;
+    }
+
+    /// <summary>Starts Docker Desktop; false where there is none to start (Linux: the service).</summary>
+    public static bool StartDesktop()
+    {
+        try
+        {
+            if (DesktopApp() is not { } app) return false;
+            if (OperatingSystem.IsMacOS()) Process.Start("open", ["-a", "Docker"]);
+            else Process.Start(new ProcessStartInfo(app) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Where to get Docker for this system.</summary>
+    public static string DownloadUrl() =>
+        OperatingSystem.IsWindows() ? "https://docs.docker.com/desktop/setup/install/windows-install/"
+        : OperatingSystem.IsMacOS() ? "https://docs.docker.com/desktop/setup/install/mac-install/"
+        : "https://docs.docker.com/engine/install/";
+
     /// <summary>Why Docker could not be found, as a hint for the user.</summary>
     public static string Hint()
     {
