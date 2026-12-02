@@ -943,6 +943,9 @@ public partial class MainWindow : Window
     private void OnAgain(object? s, RoutedEventArgs e)
     {
         _built = false;
+        _copied = false;  // a new build goes onto the card again
+        _copyMessage = null;
+        CopyProgress.IsVisible = false;
         _steps.Clear();
         StepRows.Children.Clear();
         _maxPage = PSummary;

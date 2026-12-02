@@ -15,7 +15,7 @@ public partial class MainWindow
 {
     private List<Copier.SdCard> _cards = [];
     private Copier.Mtp? _mtp;
-    private bool _looking, _copying;
+    private bool _looking, _copying, _copied;
     private CancellationTokenSource? _copyCts;
     private string? _copyMessage;
     private IBrush? _copyMessageColor;
@@ -26,7 +26,8 @@ public partial class MainWindow
         // Look for cards and the Switch every few seconds while the install page is open.
         DispatcherTimer.Run(() =>
         {
-            if (_page == PInstall && !_copying && !_looking && _demoCard == null) _ = LookForTargetsAsync();
+            // Once the build is on the card the search stops: unplugging afterwards is expected, not a new wait.
+            if (_page == PInstall && !_copying && !_copied && !_looking && _demoCard == null) _ = LookForTargetsAsync();
             return true;
         }, TimeSpan.FromSeconds(3));
     }
@@ -55,6 +56,7 @@ public partial class MainWindow
         CopyTitle.Text = L.T("copy_title");
         CopyHint.Text = L.T(OperatingSystem.IsWindows() ? "copy_hint_win" : "copy_hint");
         CopyTargets.Children.Clear();
+        CopyTargets.IsVisible = !_copied;
         List<string> names = _demoCard != null ? [_demoCard] : _cards.Select(c => c.Name).ToList();
         for (var i = 0; i < names.Count; i++)
         {
@@ -70,7 +72,7 @@ public partial class MainWindow
             CopyTargets.Children.Add(b);
         }
         var none = CopyTargets.Children.Count == 0;
-        CopyWaiting.IsVisible = none && !_copying;
+        CopyWaiting.IsVisible = none && !_copying && !_copied;
         CopyWaitingText.Text = L.T("copy_waiting");
         CopyCancel.IsVisible = _copying;
         CopyCancel.Content = L.T("copy_stop").ToUpperInvariant();
@@ -108,6 +110,10 @@ public partial class MainWindow
             }), ct), ct);
             CopyProgress.Value = 1;
             AppendLog($"copy to {target.Name}: {result.Copied} copied, {result.Skipped} unchanged, {Copier.Gb(result.Bytes)} GB in {(DateTime.Now - start).TotalSeconds:0} s");
+            _copied = true;
+            // Let go of the Switch, so DBI can be closed.
+            _mtp?.Dispose();
+            _mtp = null;
             SetCopyMessage(L.T("copy_done", target.Name, result.Copied, result.Skipped), "Green");
         }
         catch (OperationCanceledException)
