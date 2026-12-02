@@ -106,12 +106,15 @@ public partial class MainWindow : Window
         }, TimeSpan.FromSeconds(6));
         _ = CheckDockerAsync();
         ShowSystem();
+        StartCopyWatch();
     }
 
     /// <summary>For screenshots of every page (--demo): a filled-in state without Docker or files.</summary>
     public void Demo(int page)
     {
-        var newerStep = page >= 30 ? page - 30 : -1;  // 30, 31, 32: the Newer page at its first, second, third step
+        var newerStep = page is >= 30 and <= 32 ? page - 30 : -1;  // 30, 31, 32: the Newer page at its first, second, third step
+        var copying = page == 61;  // 61: the install page while copying
+        if (copying) page = PInstall;
         if (newerStep >= 0) page = PNewer;
         _dockerState = DockerHost.State.Ready;
         _demoDocker = "29.1.3 (WSL)";
@@ -139,6 +142,14 @@ public partial class MainWindow : Window
             _built = page == PInstall;
             if (page == PInstall)
             {
+                _demoCard = "SWITCH SD (E:)";
+                if (copying)
+                {
+                    _copying = true;
+                    _copyMessage = L.T("copy_running", 1210, 3390, "0.4", "1.4");
+                    CopyProgress.IsVisible = true;
+                    CopyProgress.Value = 0.3;
+                }
                 _steps.ForEach(r => r.Status = "done");
                 _result = new BuildResult(true, null, [], 2135, 0);
             }
@@ -891,23 +902,10 @@ public partial class MainWindow : Window
     private void ShowInstall()
     {
         if (InstallSteps == null) return;
-        InstallSteps.Children.Clear();
         var program = _newerOn ? "NSMBW / Newer SMBW" : "NSMBW";
-        var texts = new[] { L.T("inst1"), L.T("inst2"), L.T("inst3", program), L.T("inst4") };
-        var colors = new[] { "Blue", "Red", "Green", "Purple" };
-        for (var i = 0; i < texts.Length; i++)
-        {
-            var badge = new Border { Classes = { "badge" }, Background = Res(colors[i]), Margin = new Thickness(0, 0, 14, 0),
-                VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = $"{i + 1:00}" } };
-            DockPanel.SetDock(badge, Dock.Left);
-            InstallSteps.Children.Add(new Border
-            {
-                Classes = { "cell" }, Margin = new Thickness(0, 0, 0, -1),
-                Child = new DockPanel { Children = { badge, new TextBlock { Text = texts[i], TextWrapping = TextWrapping.Wrap, FontSize = 14 } } },
-            });
-        }
-        // Deleting the folder first is the obvious wrong idea: the saves are in it.
-        InstallSteps.Children.Add(new Border
+        // By hand: what the animation shows, then the warning (deleting the folder first loses the saves).
+        Steps(ManualSteps, [L.T("inst1"), L.T("inst2")], ["Blue", "Red"]);
+        ManualSteps.Children.Add(new Border
         {
             Classes = { "cell" }, BorderBrush = Res("Amber"), Margin = new Thickness(0, 12, 0, 0),
             Child = new StackPanel
@@ -920,6 +918,24 @@ public partial class MainWindow : Window
                 },
             },
         });
+        Steps(InstallSteps, [L.T("inst3", program), L.T("inst4")], ["Green", "Purple"]);
+        ShowCopy();
+    }
+
+    private void Steps(StackPanel panel, string[] texts, string[] colors)
+    {
+        panel.Children.Clear();
+        for (var i = 0; i < texts.Length; i++)
+        {
+            var badge = new Border { Classes = { "badge" }, Background = Res(colors[i]), Margin = new Thickness(0, 0, 14, 0),
+                VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = $"{i + 1:00}" } };
+            DockPanel.SetDock(badge, Dock.Left);
+            panel.Children.Add(new Border
+            {
+                Classes = { "cell" }, Margin = new Thickness(0, 0, 0, -1),
+                Child = new DockPanel { Children = { badge, new TextBlock { Text = texts[i], TextWrapping = TextWrapping.Wrap, FontSize = 14 } } },
+            });
+        }
     }
 
     private void OnOpenOut(object? s, RoutedEventArgs e) => Open(OutBox.Text ?? "");

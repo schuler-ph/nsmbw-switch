@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NsmbwBuilder.MainWindow"
+        xmlns:local="clr-namespace:NsmbwBuilder"
         Title="NSMBW Switch Builder"
         Width="1000" Height="760" MinWidth="820" MinHeight="620">
   <!-- A wizard in six pages; every text is set from MainWindow.ApplyTexts() (Strings.cs). -->
@@ -311,6 +312,31 @@
             <TextBlock Name="P6Title" Classes="h1" />
             <TextBlock Name="P6Sub" Classes="muted" />
           </StackPanel>
+          <Border Classes="cell" BorderBrush="{StaticResource Green}">
+            <StackPanel Spacing="10">
+              <TextBlock Name="CopyTitle" Classes="label" Foreground="{StaticResource Green}" />
+              <TextBlock Name="CopyHint" TextWrapping="Wrap" FontSize="14" />
+              <StackPanel Name="CopyWaiting" Orientation="Horizontal" Spacing="8">
+                <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" />
+                <TextBlock Name="CopyWaitingText" Classes="muted" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Name="CopyTargets" Orientation="Horizontal" Spacing="8" />
+              <ProgressBar Name="CopyProgress" Minimum="0" Maximum="1" IsVisible="False" />
+              <DockPanel>
+                <Button Name="CopyCancel" DockPanel.Dock="Right" Click="OnCopyCancel" IsVisible="False" Margin="8,0,0,0" />
+                <TextBlock Name="CopyStatus" TextWrapping="Wrap" FontSize="14" VerticalAlignment="Center" IsVisible="False" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Expander Name="ManualBox">
+            <StackPanel Spacing="12">
+              <Border Classes="cell" Padding="0" HorizontalAlignment="Left">
+                <local:InstallAnimation Name="InstallAnim" />
+              </Border>
+              <StackPanel Name="ManualSteps" />
+            </StackPanel>
+          </Expander>
+          <TextBlock Name="ThenLabel" Classes="label" Margin="0,6,0,0" />
           <StackPanel Name="InstallSteps" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Name="OpenOut" Classes="primary" Click="OnOpenOut" />

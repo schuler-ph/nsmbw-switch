@@ -9,7 +9,8 @@
     <RootNamespace>NsmbwBuilder</RootNamespace>
     <Version>0.4.1</Version>
     <!-- The image the GUI runs by default: same version as the GUI. -->
-    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <!-- MediaDevices (MTP to the Switch) talks to Windows Portable Devices over COM. -->
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
@@ -18,5 +19,6 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <PackageReference Include="MediaDevices" Version="1.10.0" />
   </ItemGroup>
 </Project>

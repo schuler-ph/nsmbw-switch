@@ -211,7 +211,7 @@ The app walks you through six pages: **System** (is Docker running, enough disk 
 **Game** (it reads the game ID and revision of your disc image before anything runs), **Programs**
 (NSMBW always, Newer if you drop its zip; an icon for each from any picture), **Summary** (what lands
 on the SD card and how it looks in the homebrew menu), **Build** (each step with its time and
-progress) and **Install** (how to put it on the Switch).
+progress) and **Install** (it copies the build onto the SD card for you).
 
 1. Start Docker. The app shows which Docker it found; on Windows without Docker Desktop it uses
    Docker Engine inside WSL2. If Docker Desktop is installed but not running, it offers to start it.
@@ -220,7 +220,12 @@ progress) and **Install** (how to put it on the Switch).
 3. Press **Build**. The first build downloads the build image
    `ghcr.io/schuler-ph/nsmbw-switch-build` (about 4 GB) and takes 15 to 45 minutes, depending on the machine; later builds
    reuse the Docker volume `nsmbw-gui-work`.
-4. Copy the folder `switch` from the output folder to the root of your SD card.
+4. On **Install**, put the Switch's SD card into the computer, or (Windows) connect the Switch by USB
+   and choose *Run MTP responder* in [DBI](https://github.com/rashevskyv/dbi). The app finds it and
+   offers a button to copy. It writes only the files a build makes (the programs and the game
+   files), never deletes anything, and skips game files that are already there, so saves, settings
+   and the shader cache stay and an update copies only what changed. Copying by hand (the `switch`
+   folder to the root of the SD card, merging) is shown below it as a fallback.
 
 The binaries are not signed: Windows SmartScreen asks once ("More info", "Run anyway"), and on macOS
 open it with right-click, **Open**. On Apple Silicon the build image runs emulated and takes longer.
@@ -228,7 +233,8 @@ The app speaks English, German, Spanish, French, Italian, Portuguese (Brazil), R
 Korean and Simplified Chinese (picker at the top right; it starts in your system language). On Linux,
 Japanese, Korean and Chinese need a CJK font such as Noto Sans CJK. Corrections to the texts in
 [`gui/Strings.cs`](gui/Strings.cs) are welcome.
-Without a window: `NsmbwSwitchBuilder --build <disc> [--newer <zip>] [--out <dir>]`.
+Without a window: `NsmbwSwitchBuilder --build <disc> [--newer <zip>] [--out <dir>]`, and
+`NsmbwSwitchBuilder --copy-sd <out> --to <card root>` or `--copy-mtp <out>` to copy a build.
 
 ## Controls
 

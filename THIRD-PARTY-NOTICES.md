@@ -260,6 +260,7 @@ The GUI binaries (`NsmbwSwitchBuilder`) are self-contained .NET 8 applications a
 | Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter | 11.2.3 | MIT, Copyright .NET Foundation and Contributors | <https://github.com/AvaloniaUI/Avalonia> | the window and its controls |
 | Inter (font, in Avalonia.Fonts.Inter) | 4.0 | SIL Open Font License 1.1 | <https://github.com/rsms/inter> | the GUI's text |
 | SkiaSharp, HarfBuzzSharp (Avalonia's dependencies) | as Avalonia 11.2.3 pins them | MIT | <https://github.com/mono/SkiaSharp> | drawing |
+| MediaDevices | 1.10.0 | MIT, Copyright Ralf Beckers | <https://github.com/Bassman2/MediaDevices> | copying the build to the Switch over USB (MTP, Windows) |
 | .NET 8 runtime | 8.0 | MIT | <https://github.com/dotnet/runtime> | self-contained runtime |
 
 ### Prebuilt dependency archive (`build-switch-deps.sh --pack`)

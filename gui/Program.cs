@@ -29,6 +29,21 @@ internal static class Program
             Console.WriteLine($"newer 1.30 zip: {NewerZip.IsNewer130(inspect)}");
             return 0;
         }
+        // --copy-sd OUT ROOT / --copy-mtp OUT [--mtp-test FOLDER]: put a build on a card as the install page does.
+        if (Opt(args, "--copy-sd") is { } sdOut && Opt(args, "--to") is { } sdRoot)
+        {
+            return CopyHeadless(sdOut, new Copier.SdCard(sdRoot, sdRoot));
+        }
+        if (Opt(args, "--copy-mtp") is { } mtpOut)
+        {
+            using var mtp = Copier.Mtp.Find(Opt(args, "--mtp-test"));
+            if (mtp == null)
+            {
+                Console.WriteLine($"no Switch over MTP (DBI: Run MTP responder) {Copier.Mtp.LastError}");
+                return 2;
+            }
+            return CopyHeadless(mtpOut, mtp);
+        }
         if (args.Contains("--check"))
         {
             var host = DockerHost.Detect();
@@ -108,6 +123,30 @@ internal static class Program
         foreach (var n in result.Nros) Say($"result {n.Variant} {n.Path} {n.SizeBytes} {n.Sha256}");
         Say(result.Ok ? $"OK in {result.ElapsedS} s" : $"FAILED (exit {result.ExitCode})");
         return result.Ok ? 0 : 1;
+    }
+
+    private static int CopyHeadless(string outDir, Copier.ITarget target)
+    {
+        var plan = Copier.Plan(Path.GetFullPath(outDir));
+        Console.WriteLine($"{target.Name}: {plan.Count} files, free {(target.FreeBytes is { } f ? Copier.Gb(f) + " GB" : "?")}");
+        var t0 = DateTime.Now;
+        var last = DateTime.MinValue;
+        try
+        {
+            var r = Copier.Run(plan, target, p =>
+            {
+                if ((DateTime.Now - last).TotalSeconds < 5 && p.Done < p.Total) return;
+                last = DateTime.Now;
+                Console.WriteLine($"  {p.Done}/{p.Total} files, {Copier.Gb(p.Bytes)}/{Copier.Gb(p.TotalBytes)} GB  {p.Current}");
+            }, CancellationToken.None);
+            Console.WriteLine($"OK: {r.Copied} copied, {r.Skipped} unchanged, {Copier.Gb(r.Bytes)} GB in {(DateTime.Now - t0).TotalSeconds:0} s");
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("FAILED: " + e.Message);
+            return 1;
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
