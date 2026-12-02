@@ -120,7 +120,7 @@ public sealed class BuildRunner
         {
             foreach (var n in list.EnumerateArray())
             {
-                nros.Add(new NroResult(n.GetProperty("variant").GetString() ?? "", n.GetProperty("path").GetString() ?? "",
+                nros.Add(new NroResult(n.GetProperty("variant").GetString() ?? "", System.IO.Path.GetFullPath(n.GetProperty("path").GetString() ?? "."),
                     n.GetProperty("size_bytes").GetInt64(), n.GetProperty("sha256").GetString() ?? ""));
             }
         }
