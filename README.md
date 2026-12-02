@@ -187,6 +187,14 @@ sdmc:/switch/nsmbw/game-newer/files/ ...
 sdmc:/switch/nsmbw/game-newer/sys/ ...
 ```
 
+> [!IMPORTANT]
+> Never delete `sdmc:/switch/nsmbw/` before copying: your saves and settings live there (`Saves/`,
+> `NAND/`, `NewerWiiSaveData/`, `Config.toml`, and the shader cache in `Cache/`). To update, build the
+> new version and copy its `switch` folder over the one on the SD card, letting it merge and replace
+> files. The programs and game files are replaced; saves and settings stay. The saves belong to the
+> game files: built from the same disc image and the same Newer zip they are found again; a different
+> Newer version would start new, empty saves (the old ones stay on the card).
+
 Start `nsmbw` (or `Newer SMBW`) from hbmenu. The first start compiles about 1 700 shaders (about 10 minutes, with a
 counter in the top left); later starts reuse the cache.
 

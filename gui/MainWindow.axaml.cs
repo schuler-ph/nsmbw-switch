@@ -906,6 +906,20 @@ public partial class MainWindow : Window
                 Child = new DockPanel { Children = { badge, new TextBlock { Text = texts[i], TextWrapping = TextWrapping.Wrap, FontSize = 14 } } },
             });
         }
+        // Deleting the folder first is the obvious wrong idea: the saves are in it.
+        InstallSteps.Children.Add(new Border
+        {
+            Classes = { "cell" }, BorderBrush = Res("Amber"), Margin = new Thickness(0, 12, 0, 0),
+            Child = new StackPanel
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new TextBlock { Text = "⚠ " + L.T("inst_keep_title"), Classes = { "label" }, Foreground = Res("Amber") },
+                    new TextBlock { Text = L.T("inst_keep"), TextWrapping = TextWrapping.Wrap, FontSize = 14 },
+                },
+            },
+        });
     }
 
     private void OnOpenOut(object? s, RoutedEventArgs e) => Open(OutBox.Text ?? "");

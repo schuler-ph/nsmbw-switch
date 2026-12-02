@@ -8,6 +8,8 @@ public static partial class L
     {
         ["en"] = new()
         {
+            ["inst_keep_title"] = "KEEP YOUR SAVES",
+            ["inst_keep"] = "Never delete the switch/nsmbw folder on the SD card first: your saves and settings are in it. To update later, copy the new switch folder over it the same way.",
             ["language"] = "Language",
             ["header_sub"] = "for New Super Mario Bros. Wii and Newer",
             ["nav_back"] = "BACK",
@@ -138,6 +140,8 @@ public static partial class L
         },
         ["de"] = new()
         {
+            ["inst_keep_title"] = "SPIELSTÄNDE BEHALTEN",
+            ["inst_keep"] = "Lösch den Ordner switch/nsmbw auf der SD-Karte vorher nie: Darin liegen deine Spielstände und Einstellungen. Für ein späteres Update kopierst du den neuen switch-Ordner genauso darüber.",
             ["language"] = "Sprache",
             ["header_sub"] = "für New Super Mario Bros. Wii und Newer",
             ["nav_back"] = "ZURÜCK",
@@ -268,6 +272,8 @@ public static partial class L
         },
         ["es"] = new()
         {
+            ["inst_keep_title"] = "CONSERVA TUS PARTIDAS",
+            ["inst_keep"] = "Nunca borres antes la carpeta switch/nsmbw de la tarjeta SD: ahí están tus partidas guardadas y tus ajustes. Para actualizar más adelante, copia la nueva carpeta switch encima de la misma manera.",
             ["language"] = "Idioma",
             ["header_sub"] = "para New Super Mario Bros. Wii y Newer",
             ["nav_back"] = "ATRÁS",
@@ -398,6 +404,8 @@ public static partial class L
         },
         ["fr"] = new()
         {
+            ["inst_keep_title"] = "GARDEZ VOS SAUVEGARDES",
+            ["inst_keep"] = "Ne supprimez jamais d'abord le dossier switch/nsmbw de la carte SD : il contient vos sauvegardes et vos réglages. Pour une mise à jour, copiez de la même façon le nouveau dossier switch par-dessus.",
             ["language"] = "Langue",
             ["header_sub"] = "pour New Super Mario Bros. Wii et Newer",
             ["nav_back"] = "RETOUR",
@@ -528,6 +536,8 @@ public static partial class L
         },
         ["it"] = new()
         {
+            ["inst_keep_title"] = "CONSERVA I SALVATAGGI",
+            ["inst_keep"] = "Non eliminare mai prima la cartella switch/nsmbw sulla scheda SD: contiene i tuoi salvataggi e le impostazioni. Per aggiornare in seguito, copia sopra la nuova cartella switch allo stesso modo.",
             ["language"] = "Lingua",
             ["header_sub"] = "per New Super Mario Bros. Wii e Newer",
             ["nav_back"] = "INDIETRO",
@@ -658,6 +668,8 @@ public static partial class L
         },
         ["pt-BR"] = new()
         {
+            ["inst_keep_title"] = "MANTENHA SEUS SAVES",
+            ["inst_keep"] = "Nunca apague antes a pasta switch/nsmbw do cartão SD: seus saves e configurações estão nela. Para atualizar depois, copie a nova pasta switch por cima do mesmo jeito.",
             ["language"] = "Idioma",
             ["header_sub"] = "para New Super Mario Bros. Wii e Newer",
             ["nav_back"] = "VOLTAR",
@@ -788,6 +800,8 @@ public static partial class L
         },
         ["ru"] = new()
         {
+            ["inst_keep_title"] = "СОХРАНЕНИЯ НЕ ТРОГАЙТЕ",
+            ["inst_keep"] = "Никогда не удаляйте заранее папку switch/nsmbw на SD-карте: в ней ваши сохранения и настройки. Для обновления позже так же скопируйте новую папку switch поверх неё.",
             ["language"] = "Язык",
             ["header_sub"] = "для New Super Mario Bros. Wii и Newer",
             ["nav_back"] = "НАЗАД",
@@ -918,6 +932,8 @@ public static partial class L
         },
         ["ja"] = new()
         {
+            ["inst_keep_title"] = "セーブデータを残す",
+            ["inst_keep"] = "SD カードの switch/nsmbw フォルダーを先に削除しないでください。セーブデータと設定が入っています。後でアップデートするときも、新しい switch フォルダーを同じように上書きコピーしてください。",
             ["language"] = "言語",
             ["header_sub"] = "New Super Mario Bros. Wii と Newer 向け",
             ["nav_back"] = "戻る",
@@ -1048,6 +1064,8 @@ public static partial class L
         },
         ["ko"] = new()
         {
+            ["inst_keep_title"] = "세이브 데이터 유지",
+            ["inst_keep"] = "SD 카드의 switch/nsmbw 폴더를 먼저 삭제하지 마세요. 세이브 데이터와 설정이 들어 있습니다. 나중에 업데이트할 때도 새 switch 폴더를 같은 방법으로 덮어쓰면 됩니다.",
             ["language"] = "언어",
             ["header_sub"] = "New Super Mario Bros. Wii 및 Newer용",
             ["nav_back"] = "뒤로",
@@ -1178,6 +1196,8 @@ public static partial class L
         },
         ["zh"] = new()
         {
+            ["inst_keep_title"] = "保留存档",
+            ["inst_keep"] = "不要先删除 SD 卡上的 switch/nsmbw 文件夹：你的存档和设置都在里面。以后更新时，也用同样的方式把新的 switch 文件夹复制覆盖上去。",
             ["language"] = "语言",
             ["header_sub"] = "适用于 New Super Mario Bros. Wii 和 Newer",
             ["nav_back"] = "返回",
