@@ -77,6 +77,15 @@ inline std::string GameSaveKey() {
 #else
             const auto relative = std::filesystem::relative(it->path(), root, fileError).generic_u8string();
 #endif
+            // Not part of the disc: what copying adds to a game folder (macOS ._ files, .DS_Store,
+            // Thumbs.db) or keeps of a replaced file (.bak); with them the key, and so the saves,
+            // would change. Other dot files stay: Newer has one (files/Sound/new/sfx/.er).
+            const auto file = it->path().filename().generic_u8string();
+            const std::string fileName(file.begin(), file.end());
+            if (fileName.empty() || fileName.rfind("._", 0) == 0 || fileName == ".DS_Store" || fileName == "Thumbs.db" ||
+                (fileName.size() > 4 && fileName.compare(fileName.size() - 4, 4, ".bak") == 0)) {
+                continue;
+            }
             files.emplace_back(std::string(relative.begin(), relative.end()), it->file_size(fileError));
         }
     }
