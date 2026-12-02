@@ -56,6 +56,16 @@ public sealed class DockerHost
     public string MountPath(string hostPath)
     {
         var full = Path.GetFullPath(hostPath);
+        // A file inside WSL as Windows sees it: \\wsl.localhost\<distro>\path or \\wsl$\<distro>\path.
+        foreach (var prefix in new[] { @"\\wsl.localhost\", @"\\wsl$\" })
+        {
+            if (Mode == Kind.Wsl && full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var rest = full[prefix.Length..];
+                var slash = rest.IndexOf('\\');
+                return slash < 0 ? "/" : rest[slash..].Replace('\\', '/');
+            }
+        }
         if (Mode == Kind.Wsl && full.Length >= 2 && full[1] == ':')
         {
             var drive = char.ToLowerInvariant(full[0]);
