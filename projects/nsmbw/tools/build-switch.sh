@@ -26,7 +26,9 @@ Usage: build-switch.sh --dawn-src DIR --dawn-build DIR --uam LIB [--build DIR] [
   --uam LIB         uam static library for Switch (libuam.a / libuamcore.a)
   --build DIR       CMake build directory (default ../build-wb-switch, outside the Git tree: git apply
                     and FetchContent patches misbehave inside another work tree)
-  --jobs N          parallel jobs; translated shards are capped at 4 (about 1 GiB each with GCC)
+  --jobs N          parallel jobs
+  --translated-jobs N  how many translated shards compile at once (default: from the free memory,
+                    about 1.4 GiB each with GCC, at most --jobs; at least 1)
   --game-id ID      SMNE01 (default, nsmbw.nro) or SMNE03 (Newer v1.30, newer.nro); must match the
                     translation in generated/ (recomp.yml or recomp-newer.yml). Use a --build
                     folder per game ID, or a switch recompiles nearly everything.
@@ -40,6 +42,7 @@ EOF
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 build=$repo/../build-wb-switch
 jobs=4
+translated_jobs=""
 dawn_src=""
 dawn_build=""
 uam=""
@@ -60,6 +63,7 @@ while [[ $# -gt 0 ]]; do
         --deps-sha256) deps_sha256=$2; shift 2 ;;
         --build) build=$2; shift 2 ;;
         --jobs) jobs=$2; shift 2 ;;
+        --translated-jobs) translated_jobs=$2; shift 2 ;;
         --stage) stage=$2; shift 2 ;;
         --cmake-arg) cmake_args+=("$2"); shift 2 ;;
         --game-id) game_id=$2; shift 2 ;;
@@ -120,9 +124,20 @@ fi
 [[ -f "$repo/generated/build_shards/shards.cmake" ]] ||
     fail "no translated code in generated/: run build-linux.sh (or its translator steps) first"
 
+# Translated shards are the big compiles (about 1.4 GiB each with GCC); everything else is small. Run as
+# many at once as the free memory allows, keeping 2 GiB for the rest of the build and the system: a
+# fixed 4 left most cores idle (16 cores, 16 GiB: 990 s with 4, 513 s with 12 for newer.nro).
+if [[ -z "$translated_jobs" ]]; then
+    avail_mib=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
+    translated_jobs=$(( (avail_mib - 2048) / 1434 ))
+    (( translated_jobs > jobs )) && translated_jobs=$jobs
+    (( translated_jobs < 1 )) && translated_jobs=1
+fi
+echo "Translated shards: $translated_jobs at once (of $jobs jobs)"
+
 cmake -S "$repo/runtime" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
-    -DMKW_TRANSLATED_COMPILE_JOBS=4 -DNSMBW_GAME_ID="$game_id" -DMKW_SWITCH_NRO_NAME="$nro_name" \
+    -DMKW_TRANSLATED_COMPILE_JOBS="$translated_jobs" -DNSMBW_GAME_ID="$game_id" -DMKW_SWITCH_NRO_NAME="$nro_name" \
     -DAURORA_SWITCH_DAWN_SOURCE_DIR="$dawn_src" -DAURORA_SWITCH_DAWN_BUILD_DIR="$dawn_build" \
     -DAURORA_SWITCH_UAM_LIB="$uam" -DSDL_PTHREADS=ON "${cmake_args[@]}"
 # SDL_PTHREADS=ON up front: the SDL patch only forces it after SDL has chosen its semaphores, so a
