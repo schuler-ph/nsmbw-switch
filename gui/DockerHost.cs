@@ -26,7 +26,7 @@ public sealed class DockerHost
 
     public static DockerHost? Detect()
     {
-        var native = Run("docker", ["version", "--format", "{{.Server.Version}}"], 15000);
+        var native = Run(Cli, ["version", "--format", "{{.Server.Version}}"], 15000);
         if (native is { Code: 0 } && native.Value.Out.Trim().Length > 0)
         {
             return new DockerHost(Kind.Native, native.Value.Out.Trim());
@@ -42,13 +42,29 @@ public sealed class DockerHost
         return null;
     }
 
+    /// <summary>
+    /// The docker command. Docker Desktop puts it on PATH, but a program started before the install
+    /// (or from a shell that kept the old PATH) does not see it yet, so use Desktop's own copy then.
+    /// </summary>
+    private static readonly string Cli = FindCli();
+
+    private static string FindCli()
+    {
+        if (!OperatingSystem.IsWindows()) return "docker";
+        var onPath = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+            .Any(d => d.Length > 0 && File.Exists(Path.Combine(d.Trim('"'), "docker.exe")));
+        if (onPath || DesktopApp() is not { } app) return "docker";
+        var exe = Path.Combine(Path.GetDirectoryName(app)!, "resources", "bin", "docker.exe");
+        return File.Exists(exe) ? exe : "docker";
+    }
+
     public enum State { Ready, Stopped, Missing }
 
     /// <summary>Docker ready to build, installed but not running, or not there at all.</summary>
     public static (DockerHost? Host, State State) Probe()
     {
         if (Detect() is { } host) return (host, State.Ready);
-        var cli = Run("docker", ["--version"], 10000) is { Code: 0 };
+        var cli = Run(Cli, ["--version"], 10000) is { Code: 0 };
         return (null, cli || DesktopApp() != null ? State.Stopped : State.Missing);
     }
 
@@ -57,9 +73,13 @@ public sealed class DockerHost
     {
         if (OperatingSystem.IsWindows())
         {
-            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "Docker", "Docker", "Docker Desktop.exe");
-            return File.Exists(exe) ? exe : null;
+            // All-users install under Program Files, per-user install (the installer's default) under LocalAppData.
+            string[] places =
+            [
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Docker", "Docker", "Docker Desktop.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "DockerDesktop", "Docker Desktop.exe"),
+            ];
+            return places.FirstOrDefault(File.Exists);
         }
         if (OperatingSystem.IsMacOS())
         {
@@ -125,7 +145,7 @@ public sealed class DockerHost
     /// <summary>Starts docker with these arguments; output lines go to the callbacks.</summary>
     public Process Start(IReadOnlyList<string> args, Action<string> onLine)
     {
-        var psi = Mode == Kind.Wsl ? Info("wsl.exe", ["-e", "docker", .. args]) : Info("docker", args);
+        var psi = Mode == Kind.Wsl ? Info("wsl.exe", ["-e", "docker", .. args]) : Info(Cli, args);
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         p.OutputDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
         p.ErrorDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
@@ -136,7 +156,7 @@ public sealed class DockerHost
     }
 
     public (int Code, string Out)? RunDocker(IReadOnlyList<string> args, int timeoutMs) =>
-        Mode == Kind.Wsl ? Run("wsl.exe", ["-e", "docker", .. args], timeoutMs) : Run("docker", args, timeoutMs);
+        Mode == Kind.Wsl ? Run("wsl.exe", ["-e", "docker", .. args], timeoutMs) : Run(Cli, args, timeoutMs);
 
     /// <summary>Linux only: run as the calling user, so the output folder belongs to them.</summary>
     public static string? UserArg()
