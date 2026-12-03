@@ -1,0 +1,60 @@
+name: GUI macOS
+
+# The macOS downloads of the build GUI. Apple Silicon only runs signed programs, and dotnet publish
+# signs (ad hoc, no Apple account) only when it runs on a Mac, so these two are built here, not in
+# WSL. The job checks the signatures and starts the arm64 one once; the zips go into the release by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag or commit to build'
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: GUI for macOS
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            dotnet publish gui -c Release -r $rid --self-contained -p:PublishSingleFile=true \
+              -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o "out/$rid"
+          done
+
+      - name: Check
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            codesign --verify --verbose=2 "out/$rid/NsmbwSwitchBuilder"
+            codesign -dv "out/$rid/NsmbwSwitchBuilder" 2>&1 | grep -E 'Signature|Identifier'
+          done
+          ./out/osx-arm64/NsmbwSwitchBuilder --check-strings
+
+      - name: Zip
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' gui/NsmbwBuilder.csproj)
+          mkdir dist
+          for a in arm64 x64; do
+            ditto -c -k out/osx-$a "dist/NsmbwSwitchBuilder-$version-macos-$a.zip"
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gui-macos
+          path: dist/*.zip
+          if-no-files-found: error
