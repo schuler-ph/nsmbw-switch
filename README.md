@@ -227,8 +227,11 @@ progress) and **Install** (it copies the build onto the SD card for you).
    and the shader cache stay and an update copies only what changed. Copying by hand (the `switch`
    folder to the root of the SD card, merging) is shown below it as a fallback.
 
-The binaries are not signed: Windows SmartScreen asks once ("More info", "Run anyway"), and on macOS
-open it with right-click, **Open**. On Apple Silicon the build image runs emulated and takes longer.
+The binaries are not signed by a publisher: Windows SmartScreen asks once ("More info", "Run anyway").
+On macOS (arm64 for Apple M chips, x64 for Intel Macs) unzip it and start it in Terminal with
+`xattr -d com.apple.quarantine NsmbwSwitchBuilder` and `./NsmbwSwitchBuilder`; it is not an `.app`.
+The macOS binaries are built and signed ad hoc on a Mac by the workflow `gui-macos.yml`, because
+Apple Silicon kills unsigned programs. On Apple Silicon the build image runs emulated and takes longer.
 The app speaks English, German, Spanish, French, Italian, Portuguese (Brazil), Russian, Japanese,
 Korean and Simplified Chinese (picker at the top right; it starts in your system language). On Linux,
 Japanese, Korean and Chinese need a CJK font such as Noto Sans CJK. Corrections to the texts in
