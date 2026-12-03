@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build New Super Mario Bros. Wii as a Nintendo Switch homebrew program (.nro) with devkitPro's
 # devkitA64 toolchain: CMake + Ninja with Switch.cmake, then elf2nro. The translated code in
-# generated/ is the same as for the Linux build (run build-linux.sh, or its translator steps, first).
+# generated/ is the same as for the Linux build (run translate.sh or build-linux.sh first).
 #
 # Needs: devkitPro (devkitA64, libnx, deko3d, switch-mesa, switch-tools) and a Dawn + uam built for
 # Switch with aurora-main/cmake/patches/dawn-nintendo-switch-platform.patch (see --dawn-src / --uam),
@@ -122,7 +122,7 @@ fi
 [[ -n "$dawn_src" && -n "$dawn_build" && -n "$uam" ]] ||
     { usage; fail "--deps, or --dawn-src, --dawn-build and --uam, are required"; }
 [[ -f "$repo/generated/build_shards/shards.cmake" ]] ||
-    fail "no translated code in generated/: run build-linux.sh (or its translator steps) first"
+    fail "no translated code in generated/: run projects/nsmbw/tools/translate.sh first"
 
 # Translated shards are the big compiles (about 1.4 GiB each with GCC); everything else is small. Run as
 # many at once as the free memory allows, keeping 2 GiB for the rest of the build and the system: a

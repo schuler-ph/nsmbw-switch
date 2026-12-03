@@ -74,10 +74,6 @@ shard_jobs=$(( mem_gib / 2 < jobs ? mem_gib / 2 : jobs ))
 (( shard_jobs >= 1 )) || shard_jobs=1
 
 cd "$repo"
-step "Building the translator"
-"$dotnet" build translator/Translator.sln -c Release -v quiet -nologo | tail -3
-translator=("$dotnet" translator/src/Translator.Cli/bin/Release/net8.0/Translator.Cli.dll)
-
 if [[ -n "$newer" ]]; then
     step "Linking Newer's code offline (newer_prelink.py)"
     python3 projects/nsmbw/tools/newer_prelink.py "$newer"
@@ -96,17 +92,7 @@ logged() {
 }
 
 step "Translating ($project, logs in $logs)"
-logged translate "${translator[@]}" translate-recursive 0x80004050 --project "$project" --outdir generated/functions \
-    --output-metadata generated/base_translation_output.json \
-    --production-source-bundle generated/base_translation_sources.bin \
-    --no-function-files --prune-stale --threads "$jobs"
-grep -E "Recursively translated|skipped|warning" "$logs/translate.log" || true
-logged manifest "${translator[@]}" emit-base-manifest --project "$project" --out build/base \
-    --functions-dir generated/functions --translation-output-metadata generated/base_translation_output.json --region E
-logged data-init "${translator[@]}" generate-data-init --project "$project"
-logged shards "${translator[@]}" emit-build-shards --project "$project" \
-    --base-metadata generated/base_translation_output.json --base-functions-dir generated/functions \
-    --native-source-dir runtime/src --out generated/build_shards
+projects/nsmbw/tools/translate.sh --project "$project" --logs "$logs" --jobs "$jobs" --dotnet "$dotnet"
 
 step "Configuring $build"
 configure=(-S runtime -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release

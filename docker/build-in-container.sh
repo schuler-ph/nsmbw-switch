@@ -236,36 +236,14 @@ fi
 
 logs=$work/logs
 mkdir -p "$logs"
-# The translator steps of build-linux.sh, without its Linux build (the Switch needs only generated/).
-logged() { # name command...: output to $logs/name.log, its end on failure
-    local name=$1
-    shift
-    if ! "$@" > "$logs/$name.log" 2>&1; then
-        tail -25 "$logs/$name.log" >&2
-        fail "$name failed; full log in the volume: $logs/$name.log"
-    fi
-}
-logged translator-build dotnet build translator/Translator.sln -c Release -v quiet -nologo
-translator=(dotnet translator/src/Translator.Cli/bin/Release/net8.0/Translator.Cli.dll)
 stage=$work/stage
 rm -rf "$stage"
 for v in "${variants[@]}"; do
     step "translate $v"
-    project=$(project_of "$v")
     # The generated sources are one set: each variant translates again (its build tree keeps
-    # what did not change).
-    logged translate "${translator[@]}" translate-recursive 0x80004050 --project "$project" \
-        --outdir generated/functions --output-metadata generated/base_translation_output.json \
-        --production-source-bundle generated/base_translation_sources.bin \
-        --no-function-files --prune-stale --threads "$(nproc)"
-    grep -E "Recursively translated|skipped" "$logs/translate.log" || true
-    logged manifest "${translator[@]}" emit-base-manifest --project "$project" --out build/base \
-        --functions-dir generated/functions --translation-output-metadata generated/base_translation_output.json \
-        --region E
-    logged data-init "${translator[@]}" generate-data-init --project "$project"
-    logged shards "${translator[@]}" emit-build-shards --project "$project" \
-        --base-metadata generated/base_translation_output.json --base-functions-dir generated/functions \
-        --native-source-dir runtime/src --out generated/build_shards
+    # what did not change). The same translator steps as the Linux build; the Switch needs only generated/.
+    projects/nsmbw/tools/translate.sh --project "$(project_of "$v")" --logs "$logs" --jobs "$(nproc)" ||
+        fail "translating $v failed; full logs in the volume: $logs"
 
 
     step "switch build $v"

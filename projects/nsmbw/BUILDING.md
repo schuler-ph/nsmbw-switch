@@ -49,7 +49,8 @@ dotnet build translator/Translator.sln -c Release
 
 Then the four translator steps, as [`tools/rebuild-all.ps1`](tools/rebuild-all.ps1) runs them:
 `translate-recursive`, `emit-base-manifest`, `generate-data-init` and `emit-build-shards`. The output
-goes to `generated/` (ignored by git: it is the game's code).
+goes to `generated/` (ignored by git: it is the game's code). On Linux and in the Docker build,
+[`tools/translate.sh`](tools/translate.sh) runs the translator build and these four steps.
 
 ## 4. Windows
 
