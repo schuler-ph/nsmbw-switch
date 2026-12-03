@@ -1,0 +1,130 @@
+deko3d: barriers between render passes and around copy-engine commands (on by default)
+
+deko3d orders nothing by itself. Without barriers a pass that samples what an earlier pass rendered
+(EFB copies, light textures, post effects), a clear over a target an earlier pass still samples, and
+copy-engine commands next to 3D work race on the GPU. On the Switch that showed as a flickering black
+block at the top right of some courses (2-2, 1-4) and coins whose shine jumped between near white and
+dark olive. Now: a fragment barrier with texture cache invalidation after every render pass, a full
+barrier where copy-engine work follows rendering and before rendering that follows copies.
+NSMBW_GPU_TIMING=...,nosync turns it off for A/B runs. Measured on the Switch (2026-12-03): 2-2 and
+1-4 title courses 59.3-59.6 fps at 98.8-99.3 % speed, the same as without.
+
+--- a/src/dawn/native/deko3d/DeviceDeko3d.h
++++ b/src/dawn/native/deko3d/DeviceDeko3d.h
+@@ -118,12 +118,14 @@
+     // bottom-of-pipe GPU timestamps and logs a summary every 300 presents; the other tokens are
+     // A/B switches: "aniso1" (samplers without anisotropy), "gpucopy" (CopyBufferToBuffer as a
+     // GPU copy instead of a CPU snapshot at record time), "passbarrier" (fragment barrier plus
+-    // texture cache invalidation after every render pass).
++    // texture cache invalidation after every render pass). "nosync" turns off the write
++    // synchronisation below (on by default), for A/B runs only.
+     struct GpuOptions {
+         bool timing = false;
+         bool aniso1 = false;
+         bool gpuCopy = false;
+         bool passBarrier = false;
++        bool writeSync = true;
+     };
+     static const GpuOptions& GetGpuOptions();
+     // A mark closes the GPU time segment since the previous mark and books it on `tag`.
+@@ -161,6 +163,16 @@
+     void BeforeCopyEngine(DkCmdBuf cmdBuf);
+     void AfterCopyEngine(DkCmdBuf cmdBuf);
+ 
++    // Write synchronisation (on unless NSMBW_GPU_TIMING has "nosync"). deko3d orders nothing by
++    // itself: a pass that samples what an earlier pass rendered (an EFB copy, a post effect),
++    // a clear that overwrites what an earlier pass still reads, and copy-engine commands next to
++    // 3D work all race without a barrier. On the Switch that showed as blocky garbage in copied
++    // textures (flickering black corner, coin shine, the World 2 map). BeforeRenderWork goes in
++    // front of every render and compute pass, AfterRenderPass after every render pass; the copy
++    // hooks above track the copy side, so a run of copies costs one barrier on each side.
++    void BeforeRenderWork(DkCmdBuf cmdBuf);
++    void AfterRenderPass(DkCmdBuf cmdBuf);
++
+     ResultOrError<uint32_t> AllocateImageDescriptor(const DkImageView& view, bool loadStore);
+     void ReleaseImageDescriptor(uint32_t id);
+     ResultOrError<uint32_t> AllocateSamplerDescriptor(const DkSampler& sampler);
+@@ -250,6 +262,9 @@
+     };
+     MaybeError AcquireCommandBuffer();
+     std::unique_ptr<CmdBufEntry> mCmdBuf;
++    // Which engine wrote last in the command stream (write synchronisation).
++    enum class LastWork : uint8_t { None, Render, Copy };
++    LastWork mLastWork = LastWork::None;
+     std::vector<std::unique_ptr<CmdBufEntry>> mFreeCmdBufs;
+ 
+     // Upload allocations and destroyed memory referenced by the pending list, and the state of
+--- a/src/dawn/native/deko3d/DeviceDeko3d.cpp
++++ b/src/dawn/native/deko3d/DeviceDeko3d.cpp
+@@ -327,10 +327,12 @@
+         o.aniso1 = HasListToken(list, "aniso1");
+         o.gpuCopy = HasListToken(list, "gpucopy");
+         o.passBarrier = HasListToken(list, "passbarrier");
++        o.writeSync = !HasListToken(list, "nosync");
+         std::fprintf(stderr,
+-                     "[gpu-timing] options \"%s\": timing=%d aniso1=%d gpucopy=%d passbarrier=%d\n",
++                     "[gpu-timing] options \"%s\": timing=%d aniso1=%d gpucopy=%d passbarrier=%d "
++                     "sync=%d\n",
+                      env != nullptr ? env : "", int(o.timing), int(o.aniso1), int(o.gpuCopy),
+-                     int(o.passBarrier));
++                     int(o.passBarrier), int(o.writeSync));
+         return o;
+     }();
+     return options;
+@@ -913,7 +915,32 @@
+     return {};
+ }
+ 
++void Device::BeforeRenderWork(DkCmdBuf cmdBuf) {
++    if (GetGpuOptions().writeSync && mLastWork == LastWork::Copy) {
++        // Copy-engine writes (texture uploads, EFB copy results, staging buffers) complete before
++        // 3D work reads them, and no stale texture, shader or descriptor cache lines survive.
++        dkCmdBufBarrier(cmdBuf, DkBarrier_Full,
++                        DkInvalidateFlags_Image | DkInvalidateFlags_Shader |
++                            DkInvalidateFlags_Descriptors);
++    }
++    mLastWork = LastWork::Render;
++}
++
++void Device::AfterRenderPass(DkCmdBuf cmdBuf) {
++    if (GetGpuOptions().writeSync || GetGpuOptions().passBarrier) {
++        // The next pass may sample this pass's targets, or clear or draw over a target this pass
++        // still samples: finish its fragments and drop the texture cache.
++        dkCmdBufBarrier(cmdBuf, DkBarrier_Fragments, DkInvalidateFlags_Image);
++    }
++    mLastWork = LastWork::Render;
++}
++
+ void Device::BeforeCopyEngine(DkCmdBuf cmdBuf) {
++    if (GetGpuOptions().writeSync && mLastWork == LastWork::Render) {
++        // Rendering (or a pass that still samples the copy's destination) finishes first.
++        dkCmdBufBarrier(cmdBuf, DkBarrier_Full, 0);
++    }
++    mLastWork = LastWork::Copy;
+     const SyncDebug& debug = GetSyncDebug();
+     if (debug.flushCopies && cmdBuf == mCmdBuf->cmdBuf) {
+         dkQueueSubmitCommands(mDkQueue, dkCmdBufFinishList(cmdBuf));
+--- a/src/dawn/native/deko3d/CommandBufferDeko3d.cpp
++++ b/src/dawn/native/deko3d/CommandBufferDeko3d.cpp
+@@ -335,6 +335,7 @@
+                      GetResourceUsages().computePasses[nextComputePassNumber].dispatchUsages) {
+                     DAWN_TRY(LazyClearSyncScope(scope));
+                 }
++                device->BeforeRenderWork(cmdBuf);
+                 DAWN_TRY(RecordComputePass(cmdBuf));
+                 nextComputePassNumber++;
+                 break;
+@@ -352,11 +353,9 @@
+                     Device::GetGpuOptions().timing ? Device::TagForPassLabel(cmd->label, &gxIndex)
+                                                    : Device::TimingTag::OtherPass;
+                 device->TimingMark(cmdBuf, Device::TimingTag::Other);
++                device->BeforeRenderWork(cmdBuf);
+                 DAWN_TRY(RecordRenderPass(cmdBuf, cmd, nextRenderPassNumber));
+-                if (Device::GetGpuOptions().passBarrier) {
+-                    // A/B "passbarrier": what the missing pass-to-pass synchronisation would cost.
+-                    dkCmdBufBarrier(cmdBuf, DkBarrier_Fragments, DkInvalidateFlags_Image);
+-                }
++                device->AfterRenderPass(cmdBuf);
+                 device->TimingMark(cmdBuf, passTag, gxIndex);
+                 nextRenderPassNumber++;
+                 break;
