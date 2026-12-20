@@ -57,7 +57,13 @@ times=/out/build-times.txt
 
 # Like /etc/profile.d/devkitpro.sh of a devkitPro install (devkita64.sh would also set CC/CXX to devkitA64,
 # which breaks host tools in the dependency builds).
+# The caller's user ID has no passwd entry in the image; .NET (NuGet restore) fails without one.
+if ! getent passwd "$(id -u)" >/dev/null && [[ -w /etc/passwd ]]; then
+    echo "builder:x:$(id -u):$(id -g)::$HOME:/bin/bash" >> /etc/passwd
+fi
 export DEVKITA64=$DEVKITPRO/devkitA64
+# /nsmbw is root-owned; WiiDiscExtract is built (once) on the work volume instead of next to the repo.
+export WIIDISC_BUILD_DIR=/nsmbw/work/build-disc-extract
 export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH
 mkdir -p "$HOME" "$work/game" "$work/game-newer"
 cd "$repo"

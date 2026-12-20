@@ -68,6 +68,9 @@ RUN mkdir -p /nsmbw/work /nsmbw/switch-deps \
     && chmod 1777 /nsmbw/work /nsmbw/switch-deps \
     && ln -s work/game /nsmbw/game \
     && ln -s work/game-newer /nsmbw/game-newer
+# The container runs as the caller's user ID, which has no passwd entry; .NET's named mutexes (NuGet restore)
+# fail without one, so build-in-container.sh adds it.
+RUN chmod 666 /etc/passwd
 ENV HOME=/nsmbw/work/home
 
 WORKDIR /nsmbw/repo

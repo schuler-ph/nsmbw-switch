@@ -132,7 +132,7 @@ def wiidisc_extract(repo: Path) -> Path:
     """WiiDiscExtract: $WIIDISC_EXTRACT, or built (once, then kept up to date) in ../build-disc-extract."""
     if os.environ.get("WIIDISC_EXTRACT"):
         return Path(os.environ["WIIDISC_EXTRACT"])
-    build = repo.parent / "build-disc-extract"
+    build = Path(os.environ.get("WIIDISC_BUILD_DIR") or repo.parent / "build-disc-extract")
     exe = build / ("WiiDiscExtract.exe" if os.name == "nt" else "WiiDiscExtract")
     if shutil.which("cmake") is None:
         sys.exit("reading a disc image needs cmake and a C++ compiler (to build WiiDiscExtract once); "
